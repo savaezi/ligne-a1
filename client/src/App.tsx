@@ -10,12 +10,18 @@ import audio01L1Teacher from "./assets/audio/0-1-line1-teacher.mp3";
 import audio01L2Teacher from "./assets/audio/0-1-line2-teacher.mp3";
 import audio01L3Sara from "./assets/audio/0-1-line3-sara.mp3";
 import audio01L3Lina from "./assets/audio/0-1-line3-lina.mp3";
+import audio01L3Nima from "./assets/audio/0-1-line3-nima.mp3";
+import audio01L3Hugo from "./assets/audio/0-1-line3-hugo.mp3";
 import audio01L4Teacher from "./assets/audio/0-1-line4-teacher.mp3";
+import audio01L5Sara from "./assets/audio/0-1-line5-sara.mp3";
+import audio01L5Lina from "./assets/audio/0-1-line5-lina.mp3";
 import audio01L5Hugo from "./assets/audio/0-1-line5-hugo.mp3";
 import audio01L5Nima from "./assets/audio/0-1-line5-nima.mp3";
 import audio01L6Teacher from "./assets/audio/0-1-line6-teacher.mp3";
 import audio01L7Sara from "./assets/audio/0-1-line7-sara.mp3";
 import audio01L7Lina from "./assets/audio/0-1-line7-lina.mp3";
+import audio01L7Nima from "./assets/audio/0-1-line7-nima.mp3";
+import audio01L7Hugo from "./assets/audio/0-1-line7-hugo.mp3";
 import audio01L8Teacher from "./assets/audio/0-1-line8-teacher.mp3";
 import {
   UNITS, UNIT1,
@@ -98,17 +104,21 @@ function stopSpeech() {
 }
 /* Lesson 0.1 dialogue sample: pre-generated neural MP3s, one fixed voice per
    character (Sara/Lina/Nima/Hugo + Mme Leroy). Browser TTS is only a fallback. */
+/* Traveller lines (3, 5, 7) always play in the SELECTED traveller's fixed
+   voice; Mme Leroy lines keep her voice. */
+const AUDIO_01_TRAVELLER: Record<number, Record<CharId, string>> = {
+  2: { sara: audio01L3Sara, lina: audio01L3Lina, nima: audio01L3Nima, hugo: audio01L3Hugo },
+  4: { sara: audio01L5Sara, lina: audio01L5Lina, nima: audio01L5Nima, hugo: audio01L5Hugo },
+  6: { sara: audio01L7Sara, lina: audio01L7Lina, nima: audio01L7Nima, hugo: audio01L7Hugo },
+};
 function dialogueAudio01(lineIndex: number, character: CharId): string | undefined {
   switch (lineIndex) {
     case 0: return audio01L1Teacher;
     case 1: return audio01L2Teacher;
-    case 2: return character === "lina" ? audio01L3Lina : audio01L3Sara;
     case 3: return audio01L4Teacher;
-    case 4: return character === "nima" ? audio01L5Nima : audio01L5Hugo;
     case 5: return audio01L6Teacher;
-    case 6: return character === "lina" ? audio01L7Lina : audio01L7Sara;
     case 7: return audio01L8Teacher;
-    default: return undefined;
+    default: return AUDIO_01_TRAVELLER[lineIndex]?.[character];
   }
 }
 function playMp3(src: string, slow: boolean, onDone: (() => void) | undefined, onFail: () => void) {
