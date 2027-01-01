@@ -32,6 +32,7 @@ type Learner = {
   strength: Record<string, number>;
   projet: Record<string, boolean>;
   unitBilan: Record<string, number>;
+  character?: string;
 };
 const EMPTY: Learner = { done: [], strength: {}, projet: {}, unitBilan: {} };
 
@@ -938,30 +939,69 @@ function GFill({ ex }: { ex: Extract<GExercise, { kind: "fill" | "transform" }> 
   );
 }
 
+const BLOCK_STYLE = (w: string): { bg: string; fg: string; roleFa: string } => {
+  const lw = w.toLowerCase().replace(/[.,!?]/g, "");
+  if (["le", "la", "les", "un", "une", "des", "l'"].includes(lw)) return { bg: "#EFE9F7", fg: "#5B3E99", roleFa: "حرف تعریف" };
+  if (["je", "tu", "il", "elle", "nous", "vous", "ils", "elles", "on"].includes(lw)) return { bg: "#DCEEFF", fg: "#1D5C99", roleFa: "فاعل" };
+  if (["est", "sont", "suis", "es", "sommes", "êtes", "a", "ai", "as", "avons", "avez", "ont"].includes(lw)) return { bg: "#D9F2E4", fg: "#0B5A54", roleFa: "فعل" };
+  return { bg: "#FFE9C7", fg: "#8A5A00", roleFa: "متمم" };
+};
+
 function GReorder({ ex }: { ex: Extract<GExercise, { kind: "reorder" }> }) {
   const shuffled = useMemo(() => [...ex.words].sort((a, b) => (a.length * 7 + a.charCodeAt(0)) - (b.length * 7 + b.charCodeAt(0))), [ex]);
   const [picked, setPicked] = useState<string[]>([]);
   const [state, setState] = useState<null | boolean>(null);
+  const [dragOver, setDragOver] = useState(false);
   const remaining = shuffled.filter((w, i) => shuffled.indexOf(w) === i ? picked.filter((p) => p === w).length < shuffled.filter((s) => s === w).length : true);
   const sentence = picked.length
     ? picked.join(" ").replace(/^./, (c) => c.toUpperCase()) + (ex.answer.endsWith("?") ? " ?" : ".")
     : "";
   const check = () => setState(norm(sentence) === norm(ex.answer));
+  const place = (w: string) => { setPicked((p) => [...p, w]); setState(null); };
   return (
     <div>
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
-      <div dir="ltr" className="mt-3 min-h-[52px] rounded-xl border-2 border-dashed px-3 py-2" style={{ borderColor: "var(--border)" }} aria-label="جملهٔ ساخته‌شده">
-        <p className="font-fr text-left text-[19px] font-medium">{sentence || <span style={{ color: "var(--dim)" }}>…</span>}</p>
+      <p className="mt-1 text-sm font-bold" style={{ color: "var(--dim)" }}>
+        بلوک‌ها را بکش و در جمله بینداز، یا رویشان بزن تا سر جایشان بنشینند. رنگ هر بلوک نقشش را نشان می‌دهد.
+      </p>
+      <div dir="ltr"
+        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault(); setDragOver(false);
+          const w = e.dataTransfer.getData("text/plain");
+          if (w && remaining.includes(w)) place(w);
+        }}
+        className="mt-3 flex min-h-[60px] flex-wrap items-center gap-2 rounded-2xl border-2 border-dashed px-3 py-2.5"
+        style={{ borderColor: dragOver ? "#3D5AFE" : "var(--border)", background: dragOver ? "#EEF1FF" : "transparent" }}
+        aria-label="جملهٔ ساخته‌شده">
+        {picked.length === 0 && <span className="font-fr text-[19px]" style={{ color: "var(--dim)" }}>…</span>}
+        {picked.map((w, i) => {
+          const st = BLOCK_STYLE(w);
+          return (
+            <button key={`${w}-${i}`} type="button" onClick={() => { setPicked((p) => p.filter((_, k) => k !== i)); setState(null); }}
+              aria-label={`برداشتن کلمهٔ ${w} از جمله`}
+              className="font-fr block-snap rounded-xl px-3.5 py-1.5 text-[18px] font-bold shadow-sm"
+              style={{ background: st.bg, color: st.fg }}>
+              {i === 0 ? w.replace(/^./, (c) => c.toUpperCase()) : w}
+            </button>
+          );
+        })}
       </div>
       <div dir="ltr" className="mt-3 flex flex-wrap gap-2">
-        {remaining.map((w, i) => (
-          <button key={`${w}-${i}`} type="button" onClick={() => { setPicked((p) => [...p, w]); setState(null); }}
-            aria-label={`افزودن کلمهٔ ${w}`}
-            className="font-fr rounded-full border-2 px-4 py-1.5 text-[17px] font-semibold"
-            style={{ borderColor: "var(--teal)", color: "var(--teal-dark)", background: "var(--surface)" }}>
-            {w}
-          </button>
-        ))}
+        {remaining.map((w, i) => {
+          const st = BLOCK_STYLE(w);
+          return (
+            <button key={`${w}-${i}`} type="button" draggable
+              onDragStart={(e) => e.dataTransfer.setData("text/plain", w)}
+              onClick={() => place(w)}
+              aria-label={`افزودن کلمهٔ ${w} (${st.roleFa})`}
+              className="font-fr cursor-grab rounded-xl border-2 px-4 py-1.5 text-[17px] font-bold active:cursor-grabbing"
+              style={{ borderColor: st.fg, color: st.fg, background: st.bg }}>
+              {w}
+            </button>
+          );
+        })}
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={check} disabled={picked.length !== ex.words.length}
@@ -2410,149 +2450,1092 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
 
 /* ---------------- home / sommaire ---------------- */
 
-function Home({ learner, onOpenUnit, onOpenLesson, onOpenMap }: {
+/* ---------------- redesign sample: characters, cities, lesson 0.1 ---------------- */
+
+const CITY: { color: string; on: string; icon: string }[] = [
+  { color: "#3D5AFE", on: "#FFFFFF", icon: "letter" },
+  { color: "#FF5A4E", on: "#17172B", icon: "hand" },
+  { color: "#00A676", on: "#17172B", icon: "family" },
+  { color: "#FFB000", on: "#17172B", icon: "croissant" },
+  { color: "#8E5CF7", on: "#17172B", icon: "city" },
+  { color: "#EC4899", on: "#17172B", icon: "dress" },
+  { color: "#0EA5E9", on: "#17172B", icon: "sun" },
+  { color: "#F97316", on: "#17172B", icon: "house" },
+  { color: "#22C55E", on: "#17172B", icon: "heart" },
+  { color: "#06B6D4", on: "#17172B", icon: "plane" },
+  { color: "#6366F1", on: "#FFFFFF", icon: "briefcase" },
+];
+const INK = "#17172B";
+
+type CharId = "sara" | "lina" | "nima" | "hugo";
+type Mood = "hello" | "thinking" | "happy" | "oops";
+const CHARACTERS: {
+  id: CharId; name: string; fa: string; gender: "f" | "m";
+  skin: string; hair: string; hairStyle: "long" | "curly" | "short" | "blond";
+  top: string; pants: string; beard?: boolean;
+}[] = [
+  { id: "sara", name: "Sara", fa: "سارا", gender: "f", skin: "#F2C29B", hair: "#3B2314", hairStyle: "long", top: "#FF5A4E", pants: "#3D5AFE" },
+  { id: "lina", name: "Lina", fa: "لینا", gender: "f", skin: "#C68642", hair: "#17172B", hairStyle: "curly", top: "#8E5CF7", pants: "#EC4899" },
+  { id: "nima", name: "Nima", fa: "نیما", gender: "m", skin: "#E8B08A", hair: "#241A12", hairStyle: "short", top: "#00A676", pants: "#17172B", beard: true },
+  { id: "hugo", name: "Hugo", fa: "هوگو", gender: "m", skin: "#FFDDBB", hair: "#E9B44C", hairStyle: "blond", top: "#3D5AFE", pants: "#F97316" },
+];
+const charOf = (id?: string) => CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0]!;
+
+/* original flat SVG traveller, one style, four moods */
+function Traveller({ id, mood = "hello", size = 120 }: { id: CharId; mood?: Mood; size?: number }) {
+  const c = charOf(id);
+  const arm = (x1: number, y1: number, x2: number, y2: number) => (
+    <g key={`${x1}-${x2}`}>
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c.top} strokeWidth="13" strokeLinecap="round" />
+      <circle cx={x2} cy={y2} r="7" fill={c.skin} />
+    </g>
+  );
+  const arms =
+    mood === "hello" ? <>{arm(42, 92, 24, 112)}{arm(78, 92, 100, 58)}</>
+    : mood === "happy" ? <>{arm(42, 92, 18, 62)}{arm(78, 92, 102, 62)}</>
+    : mood === "thinking" ? <>{arm(42, 92, 26, 114)}{arm(78, 92, 70, 66)}</>
+    : <>{arm(42, 92, 18, 104)}{arm(78, 92, 102, 104)}</>;
+  const eyes = mood === "happy"
+    ? <><path d="M46 52 q5 -6 10 0" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" /><path d="M64 52 q5 -6 10 0" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" /></>
+    : mood === "thinking"
+      ? <><circle cx="53" cy="48" r="3.2" fill={INK} /><circle cx="71" cy="48" r="3.2" fill={INK} /><path d="M44 40 q7 -4 13 -1" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" /></>
+      : mood === "oops"
+        ? <><circle cx="51" cy="50" r="3.4" fill={INK} /><circle cx="69" cy="50" r="3.4" fill={INK} /><path d="M44 41 l12 4 M76 41 l-12 4" stroke={INK} strokeWidth="3" strokeLinecap="round" /></>
+        : <><circle cx="51" cy="50" r="3.4" fill={INK} /><circle cx="69" cy="50" r="3.4" fill={INK} /></>;
+  const mouth =
+    mood === "happy" ? <path d="M50 60 q10 12 20 0 q-10 4 -20 0" fill="#8A3B2E" />
+    : mood === "hello" ? <path d="M51 60 q9 9 18 0" stroke={INK} strokeWidth="3.4" fill="none" strokeLinecap="round" />
+    : mood === "thinking" ? <path d="M54 64 q6 -3 12 0" stroke={INK} strokeWidth="3.2" fill="none" strokeLinecap="round" />
+    : <ellipse cx="60" cy="64" rx="5" ry="6.5" fill="#8A3B2E" />;
+  const hairBack = c.hairStyle === "long"
+    ? <path d="M34 44 q-4 44 6 58 l10 0 q-6 -30 -4 -52 Z M86 44 q4 44 -6 58 l-10 0 q6 -30 4 -52 Z" fill={c.hair} />
+    : c.hairStyle === "curly"
+      ? <g fill={c.hair}><circle cx="38" cy="42" r="13" /><circle cx="82" cy="42" r="13" /><circle cx="44" cy="60" r="11" /><circle cx="76" cy="60" r="11" /></g>
+      : null;
+  const hairTop = c.hairStyle === "curly"
+    ? <g fill={c.hair}><circle cx="44" cy="30" r="13" /><circle cx="60" cy="24" r="14" /><circle cx="76" cy="30" r="13" /></g>
+    : c.hairStyle === "long"
+      ? <path d="M36 46 q2 -26 24 -26 q22 0 24 26 q-12 -13 -24 -13 q-12 0 -24 13 Z" fill={c.hair} />
+      : <path d="M37 44 q3 -24 23 -24 q20 0 23 24 q-11 -11 -23 -11 q-12 0 -23 11 Z" fill={c.hair} />;
+  return (
+    <svg width={size} height={size * 1.25} viewBox="0 0 120 150" role="img"
+      aria-label={`${c.name} — ${mood}`} className="shrink-0">
+      {hairBack}
+      <rect x="44" y="112" width="13" height="28" rx="6" fill={c.pants} />
+      <rect x="63" y="112" width="13" height="28" rx="6" fill={c.pants} />
+      <ellipse cx="49" cy="143" rx="10" ry="5" fill={INK} />
+      <ellipse cx="71" cy="143" rx="10" ry="5" fill={INK} />
+      <rect x="38" y="80" width="44" height="40" rx="16" fill={c.top} />
+      <circle cx="60" cy="98" r="7" fill="#FFFFFF" opacity="0.85" />
+      {arms}
+      <circle cx="60" cy="50" r="24" fill={c.skin} />
+      {c.beard && <path d="M42 56 q2 20 18 20 q16 0 18 -20 q-8 8 -18 8 q-10 0 -18 -8 Z" fill={c.hair} opacity="0.9" />}
+      {hairTop}
+      {eyes}
+      {mouth}
+      {(mood === "happy" || mood === "hello") && <>
+        <circle cx="43" cy="59" r="4.5" fill="#FF9D8A" opacity="0.8" />
+        <circle cx="77" cy="59" r="4.5" fill="#FF9D8A" opacity="0.8" />
+      </>}
+      {mood === "oops" && <path d="M92 34 q7 10 0 15 q-7 -5 0 -15" fill="#0EA5E9" />}
+      {mood === "thinking" && (
+        <g>
+          <circle cx="97" cy="26" r="12" fill="#FFFFFF" stroke={INK} strokeWidth="2.5" />
+          <text x="97" y="32" textAnchor="middle" fontSize="16" fontWeight="800" fill={INK} fontFamily="'Baloo 2',sans-serif">?</text>
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function Suitcase({ count, total, bounce }: { count: number; total: number; bounce: boolean }) {
+  return (
+    <div className={`flex items-center gap-2.5 ${bounce ? "case-bounce" : ""}`} role="status"
+      aria-label={`چمدان: ${faNum(count)} از ${faNum(total)} کارت جمع شده`}>
+      <svg width="52" height="44" viewBox="0 0 52 44" aria-hidden="true">
+        <rect x="18" y="2" width="16" height="10" rx="5" fill="none" stroke={INK} strokeWidth="3.5" />
+        <rect x="4" y="11" width="44" height="30" rx="8" fill="#FFB000" />
+        <rect x="4" y="23" width="44" height="5" fill={INK} opacity="0.18" />
+        <rect x="22" y="20" width="8" height="11" rx="2.5" fill={INK} />
+        <circle cx="13" cy="18" r="3" fill="#FF5A4E" />
+        <circle cx="39" cy="34" r="3" fill="#3D5AFE" />
+      </svg>
+      <p className="font-extrabold" style={{ color: INK }}>
+        چمدان <span dir="ltr" className="font-baloo">{count}/{total}</span>
+      </p>
+    </div>
+  );
+}
+
+/* character-aware name + agreement substitution (mechanism for later lessons) */
+function adaptLine(line: { who: string; fr: string; fa: string }, id: CharId) {
+  const c = charOf(id);
+  let { who, fr, fa } = line;
+  if (c.gender === "f") {
+    if (who === "Sara") who = c.name;
+    fr = fr.replaceAll("Sara", c.name);
+    fa = fa.replaceAll("سارا", c.fa);
+  } else {
+    if (who === "Hugo") who = c.name;
+    if (c.id === "nima" && fr.includes("H-U-G-O")) {
+      fr = "Et mon prénom, N-I-M-A. C'est correct ?";
+      fa = "و اسم من، N-I-M-A. درست است؟";
+    } else {
+      fr = fr.replaceAll("Hugo", c.name).replaceAll("H-U-G-O", [...c.name.toUpperCase()].join("-"));
+      fa = fa.replaceAll("هوگو", c.fa);
+    }
+  }
+  return { who, fr, fa };
+}
+const readyFr = (id: CharId) => (charOf(id).gender === "f" ? "prête" : "prêt");
+const spelled = (id: CharId) => [...charOf(id).name.toUpperCase()].join("-");
+
+function ChooseScreen({ current, onPick, onCancel }: {
+  current?: string;
+  onPick: (id: CharId) => void;
+  onCancel?: () => void;
+}) {
+  const [sel, setSel] = useState<CharId>((current as CharId) ?? "sara");
+  const c = charOf(sel);
+  return (
+    <main className="mx-auto w-full max-w-3xl px-4 pb-36 pt-6 sm:px-6" style={{ color: INK }}>
+      <p dir="ltr" className="font-baloo text-left text-lg font-bold" style={{ color: "#3D5AFE" }}>Ligne A1 · le voyage</p>
+      <h2 dir="ltr" className="font-baloo mt-1 text-left text-5xl font-extrabold leading-tight">
+        Choisis ton voyageur&nbsp;!
+      </h2>
+      <p className="mt-2 text-lg font-bold" style={{ color: "#4A4A63" }}>
+        مسافرت را انتخاب کن؛ در همهٔ شهرهای فرانسه با تو سفر می‌کند. بعداً هم می‌توانی عوضش کنی.
+      </p>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4" role="radiogroup" aria-label="انتخاب مسافر">
+        {CHARACTERS.map((ch) => {
+          const active = sel === ch.id;
+          return (
+            <button key={ch.id} type="button" role="radio" aria-checked={active}
+              aria-label={`${ch.name}، ${ch.fa}${ch.gender === "f" ? "، مسافر دختر" : "، مسافر پسر"}`}
+              onClick={() => setSel(ch.id)}
+              className="rounded-[28px] border-4 bg-white p-4 text-center transition-transform"
+              style={{
+                borderColor: active ? ch.top : "#E4E4F0",
+                boxShadow: active ? `0 14px 30px ${ch.top}44` : "0 4px 14px rgba(23,23,43,0.07)",
+                transform: active ? "scale(1.02)" : undefined,
+              }}>
+              <span className="flex justify-center rounded-[20px] py-2" style={{ background: `${ch.top}1F` }}>
+                <Traveller id={ch.id} mood="hello" size={92} />
+              </span>
+              <span dir="ltr" className="font-baloo mt-2 block text-3xl font-extrabold">{ch.name}</span>
+              <span className="block font-extrabold" style={{ color: "#4A4A63" }}>
+                {ch.fa} · {ch.gender === "f" ? "مسافر دختر" : "مسافر پسر"}
+              </span>
+              <span className="mt-2 flex items-end justify-center gap-1" aria-hidden="true">
+                {(["hello", "thinking", "happy", "oops"] as Mood[]).map((m) => (
+                  <Traveller key={m} id={ch.id} mood={m} size={30} />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p dir="ltr" className="font-baloo mt-6 text-center text-2xl font-bold">
+        « Bonjour ! Je suis {c.name}. Je suis {readyFr(sel)} ! »
+      </p>
+      <p className="mt-1 text-center font-bold" style={{ color: "#4A4A63" }}>
+        سلام! من {c.fa} هستم و آمادهٔ سفرم.
+      </p>
+      <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-safe pt-3"
+        style={{ background: "linear-gradient(to top, #FFFFFF 78%, transparent)" }}>
+        <div className="mx-auto flex w-full max-w-3xl gap-3">
+          {onCancel && (
+            <button type="button" onClick={onCancel}
+              className="rounded-full border-[3px] px-6 py-4 text-lg font-extrabold"
+              style={{ borderColor: INK, color: INK, background: "#FFFFFF" }}>
+              برگشت
+            </button>
+          )}
+          <button type="button" onClick={() => onPick(sel)}
+            className="font-baloo flex-1 rounded-full px-6 py-4 text-2xl font-extrabold shadow-lg"
+            style={{ background: c.top, color: c.id === "sara" || c.id === "lina" ? INK : "#FFFFFF" }}>
+            با {c.fa} شروع کن
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+
+function HomePath({ learner, character, streak, onOpenUnit, onOpenLesson, onOpenMap, onOpenDeck, onChangeCharacter }: {
   learner: Learner;
+  character: CharId;
+  streak: number;
   onOpenUnit: (n: number) => void;
   onOpenLesson: (id: string) => void;
   onOpenMap: () => void;
+  onOpenDeck: (n: number) => void;
+  onChangeCharacter: () => void;
 }) {
+  const c = charOf(character);
   const doneCount = ALL_LESSONS.filter(({ lesson }) => learner.done.includes(lesson.id)).length;
-  const nextEntry = ALL_LESSONS.find(({ lesson }) => !learner.done.includes(lesson.id)) ?? ALL_LESSONS[0]!;
-  const nextLesson = nextEntry.lesson;
-  return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6">
-      <header className="ruled mt-4 rounded-3xl border p-5 sm:p-10" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
-        <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.28em]" style={{ color: "var(--coral)" }}>
-          Méthode de français · Niveau A1 · Pour persanophones
-        </p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4" dir="ltr">
-          <h1 className="font-display text-left text-6xl font-black leading-[0.95] sm:text-7xl">
-            Français<br /><span style={{ color: "var(--teal)" }}>A1</span>
-          </h1>
-          <p dir="rtl" className="max-w-sm text-right text-lg font-bold leading-relaxed" style={{ color: "var(--dim)" }}>
-            دورهٔ کامل فرانسهٔ A1 برای فارسی‌زبان‌ها؛ مثل یک کتاب درسی واقعی: گفت‌وگو، واژگان تصویری، گرامر از دل مثال، شنیدار، پروژه و مینی‌ایستگاه‌های موسیقی و فیلم.
-          </p>
-        </div>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => onOpenLesson(nextLesson.id)}
-            className="rounded-full px-7 py-3.5 text-lg font-extrabold text-white" style={{ background: "var(--coral)" }}>
-            {doneCount === 0
-              ? `شروع از واحد ۰: ${nextLesson.title}`
-              : doneCount >= ALL_LESSONS.length
-                ? "همهٔ درس‌ها تمام شده؛ مرور کن"
-                : `ادامه: درس ${nextLesson.num} — ${nextLesson.fa}`}
-          </button>
-          <span className="font-bold" style={{ color: "var(--dim)" }}>
-            متن درس‌ها فرانسوی است؛ روی هر جمله نگه دار تا معنی فارسی‌اش بالای آن بیاید.
-          </span>
-        </div>
-        <dl className="mt-8 grid grid-cols-3 gap-3 text-center">
-          {[
-            { n: faNum(COURSE.length), label: "واحد (۰ تا ۱۰)" },
-            { n: faNum(ALL_LESSONS.length), label: "درس + پروژه و bilan هر واحد" },
-            { n: faNum(TOTAL_DECK_WORDS), label: "فلش‌کارت واژگان در کل دوره" },
-          ].map((s) => (
-            <div key={s.label} className="rounded-2xl px-2 py-4" style={{ background: "var(--sand)" }}>
-              <dt className="sr-only">{s.label}</dt>
-              <dd className="font-display text-3xl font-black" dir="ltr">{s.n}</dd>
-              <dd className="mt-1 text-sm font-bold" style={{ color: "var(--dim)" }}>{s.label}</dd>
-            </div>
-          ))}
-        </dl>
-        {doneCount > 0 && (
-          <p className="mt-4 font-extrabold" role="status">
-            تا حالا {faNum(doneCount)} از {faNum(ALL_LESSONS.length)} درس را تمام کرده‌ای.
-          </p>
-        )}
-      </header>
+  const nextEntry = ALL_LESSONS.find(({ lesson }) => !learner.done.includes(lesson.id)) ?? ALL_LESSONS[ALL_LESSONS.length - 1]!;
+  const currentUnit = nextEntry.content.n;
+  const city = CITY[currentUnit] ?? CITY[0]!;
+  const pathRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
-      <section aria-label="نقشهٔ گرامر" className="mt-6 rounded-3xl border-2 p-5 sm:p-6"
-        style={{ borderColor: "var(--teal)", background: "var(--sage)" }}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
+  useEffect(() => {
+    const measure = () => {
+      const row = rowRefs.current[currentUnit];
+      const wrap = pathRef.current;
+      if (!row || !wrap) return;
+      const r = row.getBoundingClientRect();
+      const w = wrap.getBoundingClientRect();
+      const onLeft = currentUnit % 2 === 0;
+      setPos({
+        top: r.top - w.top + r.height / 2 - 52,
+        left: onLeft ? w.width - 96 : 8,
+      });
+    };
+    measure();
+    const t = window.setTimeout(measure, 120);
+    window.addEventListener("resize", measure);
+    return () => { window.clearTimeout(t); window.removeEventListener("resize", measure); };
+  }, [currentUnit]);
+
+  return (
+    <main className="mx-auto w-full max-w-3xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+      <header className="mt-4 overflow-hidden rounded-[32px] p-5 sm:p-7" style={{ background: city.color, color: city.on }}>
+        <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.24em]" style={{ color: "var(--teal-dark)" }}>
-              D'abord la vue d'ensemble
+            <p dir="ltr" className="font-baloo text-left text-base font-bold opacity-90">
+              Unité {currentUnit} · {nextEntry.unit.title}
             </p>
-            <h2 dir="ltr" className="font-display mt-1 text-left text-3xl font-black sm:text-4xl">
-              Carte de grammaire
+            <h2 dir="ltr" className="font-baloo mt-1 text-left text-4xl font-extrabold leading-tight sm:text-5xl">
+              Bonjour, {c.name}&nbsp;!
             </h2>
-            <p className="mt-1 max-w-xl font-bold leading-relaxed" style={{ color: "var(--dim)" }}>
-              نقشهٔ گرامر: اول تصویر کلی را ببین — فعل‌ها و سه گروهشان، حرف‌های تعریف، صفت‌ها، نفی، سؤال‌ها، ضمیرها و زمان‌ها — بعد در هر درس وارد جزئیات شو. صرف‌کنندهٔ فعل هم آنجاست.
-            </p>
-            <p dir="ltr" className="font-fr mt-3 flex flex-wrap gap-1.5 text-left text-sm font-bold">
-              {TERRITORIES.map((t) => (
-                <span key={t.id} className="rounded-full px-2.5 py-1 text-white" style={{ background: t.color }}>{t.fr}</span>
-              ))}
+            <p className="mt-1.5 font-extrabold">
+              {c.fa} {c.gender === "f" ? "آمادهٔ ادامهٔ سفر است" : "آمادهٔ ادامهٔ سفر است"} · {faNum(doneCount)} از {faNum(ALL_LESSONS.length)} درس تمام شده
+              {streak > 0 ? ` · ${faNum(streak)} روز پیاپی` : ""}
             </p>
           </div>
-          <button type="button" onClick={onOpenMap} aria-label="بازکردن نقشهٔ گرامر"
-            className="rounded-full px-6 py-3.5 text-lg font-extrabold text-white" style={{ background: "var(--teal)" }}>
-            نقشه را ببین
-          </button>
+          <div className="traveller-bob shrink-0 rounded-[24px] bg-white/90 px-2 pt-2">
+            <Traveller id={character} mood="hello" size={86} />
+          </div>
         </div>
-      </section>
+        <button type="button" onClick={() => onOpenLesson(nextEntry.lesson.id)}
+          className="font-baloo mt-5 w-full rounded-full bg-white px-6 py-4 text-2xl font-extrabold shadow-md"
+          style={{ color: INK }}>
+          {doneCount === 0
+            ? `شروع سفر: درس ${nextEntry.lesson.num}`
+            : doneCount >= ALL_LESSONS.length
+              ? "سفر تمام شد؛ مرور کن"
+              : `ادامه: درس ${nextEntry.lesson.num} — ${nextEntry.lesson.fa}`}
+        </button>
+      </header>
 
-      <section aria-label="فهرست واحدها" className="mt-8">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-3xl font-extrabold">فهرست دوره</h2>
-          <p dir="ltr" className="font-display text-xl font-bold italic" style={{ color: "var(--dim)" }}>Sommaire</p>
-        </div>
-        <ol className="mt-4 divide-y-2 rounded-3xl border" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+      <div className="mt-4 flex flex-wrap gap-2.5">
+        <button type="button" onClick={onOpenMap}
+          className="flex flex-1 items-center justify-center gap-2 rounded-full border-[3px] bg-white px-5 py-3 text-lg font-extrabold"
+          style={{ borderColor: INK, color: INK }}>
+          <Icon name="map" size={20} /> نقشهٔ گرامر
+          <span dir="ltr" className="font-baloo text-base">Carte de grammaire</span>
+        </button>
+        <button type="button" onClick={onChangeCharacter}
+          aria-label={`تغییر مسافر؛ مسافر فعلی ${c.fa}`}
+          className="flex items-center justify-center gap-2 rounded-full border-[3px] bg-white px-5 py-3 text-lg font-extrabold"
+          style={{ borderColor: INK, color: INK }}>
+          <Traveller id={character} mood="happy" size={26} /> تغییر مسافر
+        </button>
+      </div>
+
+      <h3 className="mt-8 text-2xl font-extrabold">
+        مسیر سفر <span dir="ltr" className="font-baloo text-xl" style={{ color: "#4A4A63" }}>11 villes, 44 leçons</span>
+      </h3>
+      <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
+        هر واحد یک شهر با رنگ خودش است. روی شهر بزن تا درس‌هایش باز شود؛ {c.fa} روی شهر فعلی ایستاده است.
+      </p>
+
+      <div ref={pathRef} className="relative mt-6">
+        <svg className="absolute inset-0 h-full w-full" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
+          <path d="M50 0 C 85 8, 15 16, 50 25 C 85 33, 15 41, 50 50 C 85 58, 15 66, 50 75 C 85 83, 15 91, 50 100"
+            fill="none" stroke="#C9C9E3" strokeWidth="1.6" strokeDasharray="3 2.4" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {pos && (
+          <div className="path-traveller pointer-events-none absolute z-20" style={{ top: pos.top, left: pos.left }} aria-hidden="true">
+            <div className="traveller-bob rounded-[20px] bg-white/95 px-1.5 pt-1.5 shadow-lg">
+              <Traveller id={character} mood="hello" size={64} />
+            </div>
+          </div>
+        )}
+        <ol className="relative space-y-5">
           {UNITS.map((unit) => {
-            const content = COURSE.find((c) => c.n === unit.n) ?? COURSE[0]!;
+            const content = COURSE.find((x) => x.n === unit.n) ?? COURSE[0]!;
+            const col = CITY[unit.n] ?? CITY[0]!;
             const unitDone = content.lessons.filter((l) => learner.done.includes(l.id)).length;
-            const unitKnown = content.deck.filter((w) => (learner.strength[w.id] ?? 0) > 0).length;
-            const bilanScore = learner.unitBilan[String(unit.n)];
-            const projetDone = learner.projet[String(unit.n)] === true;
             const complete = unitDone === content.lessons.length;
+            const isCurrent = unit.n === currentUnit;
+            const onLeft = unit.n % 2 === 0;
             return (
-              <li key={unit.n} style={{ borderColor: "var(--border)" }}>
-                <button type="button" onClick={() => onOpenUnit(unit.n)}
-                  aria-label={`واحد ${faNum(unit.n)}: ${unit.fa}، ${faNum(unitDone)} از ${faNum(content.lessons.length)} درس تمام شده، بازکردن`}
-                  className="flex w-full items-center gap-3 p-4 text-right sm:gap-5 sm:p-5" style={{ background: unit.tint }}>
-                  <span className="font-display w-14 shrink-0 text-center text-5xl font-black leading-none sm:w-20 sm:text-6xl"
-                    style={{ color: unit.color }} aria-hidden="true">{unit.n}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline gap-x-3">
-                      <span dir="ltr" className="font-display text-left text-2xl font-bold sm:text-3xl">{unit.title}</span>
-                      <span className="font-bold" style={{ color: "var(--dim)" }}>{unit.fa}</span>
-                      {complete
-                        ? <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold text-white" style={{ background: "var(--teal)" }}>تمام‌شده</span>
-                        : unitDone > 0
-                          ? <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold" style={{ background: "var(--sage)", color: "var(--teal-dark)" }}>{faNum(unitDone)} از {faNum(content.lessons.length)} درس</span>
-                          : <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold text-white" style={{ background: "var(--coral)" }}>شروع کن</span>}
-                      {projetDone && (
-                        <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold text-white" style={{ background: "var(--coral)" }}>پروژه ✓</span>
-                      )}
-                      {bilanScore !== undefined && (
-                        <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold" style={{ background: "var(--sand)", color: "var(--dim)" }}>
-                          bilan: {faNum(bilanScore)} از {faNum(content.bilan.length)}
+              <li key={unit.n} ref={(el) => { rowRefs.current[unit.n] = el; }}
+                className={`flex ${onLeft ? "justify-start" : "justify-end"}`}>
+                <div className="w-[78%] max-w-md sm:w-[64%]">
+                  <button type="button" onClick={() => onOpenUnit(unit.n)}
+                    aria-label={`شهر واحد ${faNum(unit.n)}: ${unit.title}، ${unit.fa}، ${faNum(unitDone)} از ${faNum(content.lessons.length)} درس تمام شده${isCurrent ? "، شهر فعلی" : ""}، بازکردن`}
+                    className="block w-full rounded-[28px] p-4 text-right shadow-md transition-transform hover:scale-[1.015] sm:p-5"
+                    style={{ background: col.color, color: col.on }}>
+                    <span className="flex items-center gap-3">
+                      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white shadow-inner" style={{ color: col.color }} aria-hidden="true">
+                        <Icon name={col.icon} size={30} strokeWidth={2.1} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span dir="ltr" className="font-baloo block text-left text-[26px] font-extrabold leading-tight">
+                          {unit.n}. {unit.title}
                         </span>
-                      )}
-                      {unitKnown > 0 && (
-                        <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold" style={{ background: "var(--sky)", color: "var(--teal-dark)" }}>
-                          {faNum(unitKnown)} واژه بلدی
+                        <span className="block font-extrabold">{unit.fa}</span>
+                      </span>
+                      {complete && (
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white" style={{ color: "#00A676" }} aria-hidden="true">
+                          <Icon name="check" size={20} strokeWidth={3} />
                         </span>
                       )}
                     </span>
-                    <span className="mt-1 block"><FrFaText t={unit.goal} className="text-[16px]" /></span>
-                    <span dir="ltr" className="font-fr mt-1.5 block text-left text-[14px] font-medium" style={{ color: "var(--dim)" }}>
-                      Grammaire : {unit.grammar} · Vocabulaire : {unit.vocab}
+                    <span className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="flex gap-1.5" aria-hidden="true">
+                        {content.lessons.map((l) => (
+                          <span key={l.id} className="h-3 w-7 rounded-full"
+                            style={{ background: learner.done.includes(l.id) ? "#FFFFFF" : "rgba(255,255,255,0.4)", border: "1.5px solid rgba(23,23,43,0.25)" }} />
+                        ))}
+                      </span>
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[13px] font-extrabold" style={{ color: INK }}>
+                        {complete ? "تمام‌شده" : isCurrent ? "شهر فعلی" : unitDone > 0 ? `${faNum(unitDone)} از ${faNum(content.lessons.length)} درس` : "در راه"}
+                      </span>
                     </span>
-                  </span>
-                  <Icon name="next" size={24} />
-                </button>
+                  </button>
+                  <button type="button" onClick={() => onOpenDeck(unit.n)}
+                    aria-label={`فلش‌کارت‌های واحد ${faNum(unit.n)}`}
+                    className="mt-1.5 flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-sm font-extrabold shadow-sm"
+                    style={{ color: INK, border: "2px solid #E4E4F0" }}>
+                    <Icon name="cards" size={16} /> فلش‌کارت‌ها · {faNum(content.deck.length)} واژه
+                  </button>
+                </div>
               </li>
             );
           })}
         </ol>
-        <p className="mt-4 font-bold leading-relaxed" style={{ color: "var(--dim)" }}>
-          ساختار هر واحد مثل کتاب‌های Édito و Odyssée است: چهار درس با گفت‌وگوی آغازین، واژگان تصویری و فلش‌کارت، گرامر استقرایی، آواشناسی، شنیدار تازه، تولید گفتاری و نوشتاری و مینی‌ایستگاه رسانه؛ بعد پروژه، نکتهٔ فرهنگی فرانکوفون و bilan به سبک DELF A1. هر ۱۱ واحد کامل‌اند؛ از واحد ۰ شروع کن و تا bilan نهایی DELF در واحد ۱۰ برو.
-        </p>
-      </section>
+      </div>
+      <p className="mt-8 text-center font-bold" style={{ color: "#4A4A63" }}>
+        جمعاً {faNum(TOTAL_DECK_WORDS)} فلش‌کارت در کل سفر · متن درس‌ها فرانسوی است؛ نگه دار تا فارسی‌اش بیاید.
+      </p>
     </main>
   );
 }
+
+
+const CITY_STEPS = [
+  { id: "arrive", fr: "Arrive", fa: "رسیدن" },
+  { id: "talk", fr: "Talk", fa: "گفت‌وگو" },
+  { id: "market", fr: "Market", fa: "بازار واژه‌ها" },
+  { id: "workshop", fr: "Workshop", fa: "کارگاه گرامر" },
+  { id: "listen", fr: "Listen", fa: "شنیدن" },
+  { id: "speak", fr: "Speak & write", fa: "گفتن و نوشتن" },
+  { id: "postcard", fr: "Postcard", fa: "کارت‌پستال" },
+] as const;
+type CityStep = (typeof CITY_STEPS)[number]["id"];
+
+function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBack, onHome, onNextLesson, onOpenMap }: {
+  lesson: Lesson;
+  learner: Learner;
+  character: CharId;
+  media: Media;
+  onRate: (id: string, known: boolean) => void;
+  onComplete: (id: string) => void;
+  onBack: () => void;
+  onHome: () => void;
+  onNextLesson: (id: string) => void;
+  onOpenMap: (pointId: string) => void;
+}) {
+  const c = charOf(character);
+  const col = CITY[0]!;
+  const g = UNIT0_GRAMMAR[lesson.id]!;
+  const [step, setStep] = useState<CityStep>("arrive");
+  const [sub, setSub] = useState(0);
+  const [discovered, setDiscovered] = useState(false);
+  const [collected, setCollected] = useState<string[]>([]);
+  const [flying, setFlying] = useState<string | null>(null);
+  const [flipped, setFlipped] = useState<string | null>(null);
+  const [caseBounce, setCaseBounce] = useState(false);
+  const [bilanAnswers, setBilanAnswers] = useState<(number | null)[]>(lesson.bilan.map(() => null));
+  const [canDo, setCanDo] = useState<boolean[]>(lesson.canDo.map(() => false));
+  const [stamped, setStamped] = useState(learner.done.includes(lesson.id));
+  const done = learner.done.includes(lesson.id);
+  const bilanDone = bilanAnswers.every((a) => a !== null);
+  const bilanScore = lesson.bilan.filter((q, i) => bilanAnswers[i] === q.answer).length;
+
+  const subCount: Record<CityStep, number> = {
+    arrive: 1,
+    talk: 1,
+    market: 2,
+    workshop: 4 + g.exercises.length + g.review.length,
+    listen: 2,
+    speak: 1,
+    postcard: 2,
+  };
+  const stepIndex = CITY_STEPS.findIndex((s) => s.id === step);
+  const go = (nextStep: CityStep, nextSub = 0) => {
+    stopSpeech();
+    setStep(nextStep);
+    setSub(nextSub);
+    window.scrollTo({ top: 0 });
+  };
+  const next = () => {
+    if (sub + 1 < subCount[step]) { setSub(sub + 1); window.scrollTo({ top: 0 }); return; }
+    const n = CITY_STEPS[stepIndex + 1];
+    if (n) go(n.id);
+  };
+  const back = () => {
+    if (sub > 0) { setSub(sub - 1); window.scrollTo({ top: 0 }); return; }
+    const p = CITY_STEPS[stepIndex - 1];
+    if (p) go(p.id, subCount[p.id] - 1);
+    else onBack();
+  };
+  const mood: Mood =
+    step === "arrive" || step === "talk" ? "hello"
+    : step === "market" ? "happy"
+    : step === "postcard" ? (sub === 0 && bilanDone && bilanScore < lesson.bilan.length ? "oops" : "happy")
+    : "thinking";
+
+  const collect = (w: string) => {
+    if (collected.includes(w) || flying) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) { setCollected((x) => [...x, w]); return; }
+    setFlying(w);
+    window.setTimeout(() => {
+      setCollected((x) => [...x, w]);
+      setFlying(null);
+      setCaseBounce(true);
+      window.setTimeout(() => setCaseBounce(false), 420);
+    }, 480);
+  };
+
+  const adaptedExercises = g.exercises.map((ex) =>
+    ex.kind === "free" ? { ...ex, model: `${spelled(character)}. Café, élève.` } : ex);
+
+  const workshopScreen = () => {
+    if (sub === 0) {
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>1 · Découvre</p>
+          <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
+            این چهار جمله از گفت‌وگوی همین درس‌اند؛ بخش زرد را نگاه کن و الگو را حدس بزن.
+          </p>
+          <ul className="mt-4 space-y-2.5" dir="ltr">
+            {g.discover.sentences.map((s) => (
+              <li key={s.fr} className="flex items-center gap-2 rounded-2xl px-4 py-3" style={{ background: "#EEF1FF" }}>
+                <div className="flex-1 text-[18px]"><HoldSentence fr={s.fr} fa={s.fa} mark={s.mark} /></div>
+                <AudioBtn text={s.fr} small label={`پخش ${s.fr}`} />
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+            <GChoice ex={{ kind: "choose", q: g.discover.spot.q, options: g.discover.spot.options, answer: g.discover.spot.answer, why: g.discover.spot.why }}
+              onAnswered={() => setDiscovered(true)} />
+          </div>
+          {!discovered && (
+            <p className="mt-3 text-center font-extrabold" style={{ color: "#4A4A63" }} role="status">
+              اول الگو را حدس بزن؛ بعد توضیح قدم‌به‌قدم باز می‌شود.
+            </p>
+          )}
+        </div>
+      );
+    }
+    if (sub === 1) {
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>2 · Explique, pas à pas</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {g.explain.map((card) => (
+              <article key={card.title.fr} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+                <FrFaText t={card.title} block className="text-[18px] font-bold" />
+                <div className="mt-3"><SegmentChips segments={card.diagram} /></div>
+                <p className="mt-1 text-[13px] font-bold" style={{ color: "#4A4A63" }}>{card.diagramFa}</p>
+                <div className="mt-2"><FrFaText t={card.text} block className="text-[16px] leading-relaxed" /></div>
+              </article>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    if (sub === 2) {
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>3 · Les tableaux</p>
+          <div className="mt-4 space-y-4">
+            {g.tables.map((table) => (
+              <div key={table.title.fr}>
+                <FrFaText t={table.title} block className="text-[18px] font-bold" />
+                <div className="mt-2 overflow-x-auto rounded-[24px] p-3" dir="ltr" style={{ background: "#EEF1FF" }}>
+                  <table className="font-fr w-full min-w-[340px] text-left text-[16px]">
+                    <thead>
+                      <tr>{table.head.map((h) => (
+                        <th key={h} className="border-b-[3px] px-2 py-2 font-bold" style={{ borderColor: col.color }}>{h}</th>
+                      ))}</tr>
+                    </thead>
+                    <tbody>
+                      {table.rows.map((row, ri) => (
+                        <tr key={ri}>
+                          {row.map((cell, ci) => {
+                            const text = typeof cell === "string" ? cell : cell.stem + cell.ending;
+                            return (
+                              <td key={ci} className="border-b px-1.5 py-2 align-top" style={{ borderColor: "#D8DCF5" }}>
+                                <span className="flex flex-wrap items-center gap-1 break-words">
+                                  {typeof cell === "string" ? (
+                                    <span className={ci === 0 ? "font-bold" : ""}>{cell}</span>
+                                  ) : (
+                                    <span>
+                                      <span className="font-bold" style={{ color: "var(--teal-dark)" }}>{cell.stem}</span>
+                                      <span className="font-bold" style={{ color: "var(--coral)", opacity: cell.silent ? 0.55 : 1 }}>
+                                        {cell.ending}{cell.silent && <sup aria-label="terminaison muette">∅</sup>}
+                                      </span>
+                                    </span>
+                                  )}
+                                  <AudioBtn text={text} small label={`پخش ${text}`} />
+                                </span>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+            <p className="text-[13px] font-bold" style={{ color: "#4A4A63" }}>
+              ریشه سبز، پایان قرمز؛ پایان کم‌رنگ با ∅ ساکت است. کنار هر شکل دکمهٔ صدا هست.
+            </p>
+          </div>
+        </div>
+      );
+    }
+    if (sub === 3) {
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>4 · Erreurs fréquentes</p>
+          <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>اشتباه‌های رایج فارسی‌زبان‌ها</p>
+          <ul className="mt-4 space-y-3">
+            {g.mistakes.map((m) => (
+              <li key={m.wrong} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+                <p dir="ltr" className="font-fr flex flex-wrap items-center gap-x-3 gap-y-1 text-left text-[18px]">
+                  <span className="font-medium line-through" style={{ color: "var(--coral)" }}>
+                    <span aria-hidden="true">✗ </span>{m.wrong}
+                  </span>
+                  <span aria-hidden="true" style={{ color: "#4A4A63" }}>→</span>
+                  <span className="font-bold" style={{ color: "var(--teal-dark)" }}>
+                    <span aria-hidden="true">✓ </span>{m.right}
+                  </span>
+                  <AudioBtn text={m.right} small label={`پخش شکل درست: ${m.right}`} />
+                </p>
+                <div className="mt-2"><FrFaText t={m.why} block className="text-[16px] font-medium" /></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+    const exIndex = sub - 4;
+    if (exIndex < adaptedExercises.length) {
+      const ex = adaptedExercises[exIndex]!;
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
+            5 · À toi ! {exIndex + 1}/10
+          </p>
+          <div className="mt-4">
+            <GExerciseView key={exIndex} ex={ex} index={exIndex} />
+          </div>
+        </div>
+      );
+    }
+    const review = g.review[exIndex - adaptedExercises.length]!;
+    return (
+      <div>
+        <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>6 · Révision</p>
+        <p dir="ltr" className="mt-1 text-left text-[13px] font-extrabold uppercase tracking-widest" style={{ color: "var(--coral)" }}>
+          Révision · {review.from}
+        </p>
+        <div className="mt-4"><GExerciseView ex={review.ex} /></div>
+      </div>
+    );
+  };
+
+  const talkLines = lesson.dialogue.map((l) => adaptLine(l, character));
+
+  return (
+    <main className="mx-auto w-full max-w-3xl px-4 pb-40 sm:px-6" style={{ color: INK }}>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <button type="button" onClick={back} className="flex items-center gap-1 font-extrabold" style={{ color: col.color }}>
+          <Icon name="back" size={18} /> برگشت
+        </button>
+        <button type="button" onClick={() => onOpenMap(g.mapPointId)}
+          className="flex items-center gap-1.5 rounded-full border-[3px] bg-white px-3.5 py-1.5 text-sm font-extrabold"
+          style={{ borderColor: "#E4E4F0", color: INK }}>
+          <Icon name="pinIcon" size={15} /> جای این درس روی نقشهٔ گرامر
+        </button>
+      </div>
+
+      <nav aria-label="مراحل درس در شهر" className="mt-4">
+        <ol className="flex items-start justify-between gap-1">
+          {CITY_STEPS.map((s, i) => (
+            <li key={s.id} className="flex flex-1 flex-col items-center gap-1">
+              <button type="button" onClick={() => go(s.id)}
+                aria-current={step === s.id ? "step" : undefined}
+                aria-label={`مرحلهٔ ${faNum(i + 1)}: ${s.fa}`}
+                className="font-baloo grid h-10 w-10 place-items-center rounded-full text-lg font-extrabold"
+                style={{
+                  background: i < stepIndex ? "#00A676" : step === s.id ? col.color : "#E4E4F0",
+                  color: i <= stepIndex ? "#FFFFFF" : "#4A4A63",
+                }}>
+                {i < stepIndex ? <Icon name="check" size={18} strokeWidth={3} /> : i + 1}
+              </button>
+              <span className="hidden text-center text-[11px] font-extrabold leading-tight sm:block"
+                style={{ color: step === s.id ? INK : "#4A4A63" }}>{s.fa}</span>
+            </li>
+          ))}
+        </ol>
+        {subCount[step] > 1 && (
+          <p className="mt-2 text-center text-sm font-extrabold" style={{ color: "#4A4A63" }} role="status">
+            {CITY_STEPS[stepIndex]?.fa} · بخش {faNum(sub + 1)} از {faNum(subCount[step])}
+          </p>
+        )}
+      </nav>
+
+      {step === "arrive" && (
+        <section aria-label="رسیدن به شهر" className="mt-5">
+          <div className="overflow-hidden rounded-[32px] p-6 text-center" style={{ background: col.color, color: col.on }}>
+            <p dir="ltr" className="font-baloo text-lg font-bold opacity-90">Unité 0 · Bienvenue · Leçon 0.1</p>
+            <div className="mx-auto mt-3 w-fit rounded-[28px] bg-white/95 px-4 pt-3">
+              <Traveller id={character} mood="hello" size={130} />
+            </div>
+            <h2 dir="ltr" className="font-baloo mt-3 text-5xl font-extrabold leading-tight">{lesson.title}</h2>
+            <p className="mt-1 text-lg font-extrabold">{lesson.fa} · حدود {faNum(lesson.minutes)} دقیقه</p>
+            <p dir="ltr" className="font-baloo mt-3 text-2xl font-bold">
+              « Bonjour ! Je suis {c.name}. Je suis {readyFr(character)} ! »
+            </p>
+            <p className="font-bold">{c.fa} به اولین شهر سفر رسیده و آماده است.</p>
+          </div>
+          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-5" style={{ borderColor: "#E4E4F0" }}>
+            <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
+              À la fin de la leçon, je peux…
+            </p>
+            <ol className="mt-3 space-y-3">
+              {lesson.objectifs.map((o, i) => (
+                <li key={o.fr} className="flex items-start gap-3">
+                  <span className="font-baloo grid h-9 w-9 shrink-0 place-items-center rounded-full text-lg font-extrabold text-white"
+                    style={{ background: col.color }} aria-hidden="true">{i + 1}</span>
+                  <FrFaText t={o} className="pt-1 text-[19px] font-medium" />
+                </li>
+              ))}
+            </ol>
+            <div className="mt-4"><FrFaText t={lesson.scene} block className="text-[17px] italic leading-relaxed" /></div>
+          </div>
+        </section>
+      )}
+
+      {step === "talk" && (
+        <section aria-label="گفت‌وگو" className="mt-5">
+          <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
+            <div className="rounded-[20px] bg-white/95 px-2 pt-2">
+              <Traveller id={character} mood="hello" size={64} />
+            </div>
+            <div>
+              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Écoute et lis</h2>
+              <p className="font-extrabold">گفت‌وگو در کلاس؛ روی هر جمله نگه دار تا فارسی‌اش بالای آن بیاید.</p>
+            </div>
+          </div>
+          <TalkBubbles lines={talkLines} character={character} />
+        </section>
+      )}
+
+      {step === "market" && sub === 0 && (
+        <section aria-label="بازار واژه‌ها" className="mt-5">
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
+            <div>
+              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Le marché des mots</h2>
+              <p className="font-extrabold">کارت‌ها را برگردان، معنی‌شان را ببین و توی چمدان {c.fa} بنداز.</p>
+            </div>
+            <div className="rounded-[20px] bg-white px-3 py-2">
+              <Suitcase count={collected.length} total={lesson.vocab.length} bounce={caseBounce} />
+            </div>
+          </div>
+          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" dir="ltr">
+            {lesson.vocab.map((item) => {
+              const isCollected = collected.includes(item.w);
+              const isFlipped = flipped === item.w;
+              return (
+                <li key={item.w} className={flying === item.w ? "fly-to-case" : ""}>
+                  <div className="flip-scene" style={{ height: 218 }}>
+                    <div className={`flip-inner h-full ${isFlipped ? "flipped" : ""}`}>
+                      <div className="flip-face flex w-full flex-col items-center rounded-[24px] border-[3px] bg-white p-3"
+                        style={{ borderColor: isCollected ? "#00A676" : "#E4E4F0", opacity: isCollected ? 0.55 : 1 }}>
+                        <Pictogram icon={item.icon} color={item.c} size={72} />
+                        <p className="font-fr mt-2 text-center text-[19px] font-semibold leading-tight">
+                          <GenderMark a={item.a} /> {item.a ? item.w.replace(/^(le |la |l')/, "") : item.w}
+                        </p>
+                        <div className="mt-auto flex items-center gap-2 pb-1">
+                          <AudioBtn text={item.w.replace(" / ", ", ")} small label={`پخش صدای ${item.w}`} />
+                          <button type="button" onClick={() => setFlipped(item.w)}
+                            aria-label={`برگرداندن کارت ${item.w} برای دیدن معنی`}
+                            className="rounded-full px-3.5 py-1.5 text-sm font-extrabold text-white" style={{ background: col.color }}>
+                            معنی
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flip-face flip-back flex w-full flex-col items-center justify-center rounded-[24px] border-[3px] p-3 text-center"
+                        style={{ borderColor: col.color, background: "#EEF1FF", opacity: isCollected ? 0.55 : 1 }}>
+                        <p className="text-xl font-extrabold" dir="rtl">{item.fa}</p>
+                        <Fr fr={item.ex} fa={item.exFa} className="mt-1.5 text-[15px] leading-snug" />
+                        <div className="mt-3 flex items-center gap-2">
+                          <AudioBtn text={item.ex} small label={`پخش جملهٔ نمونهٔ ${item.w}`} />
+                          <button type="button" onClick={() => setFlipped(null)}
+                            aria-label={`برگرداندن کارت ${item.w}`}
+                            className="rounded-full border-2 bg-white px-3 py-1.5 text-sm font-extrabold" style={{ borderColor: INK, color: INK }}>
+                            برگردان
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" disabled={isCollected || flying !== null}
+                    onClick={() => collect(item.w)}
+                    aria-label={isCollected ? `${item.w} در چمدان است` : `انداختن ${item.w} توی چمدان`}
+                    className="mt-2 w-full rounded-full px-4 py-2.5 font-extrabold text-white disabled:opacity-60"
+                    style={{ background: isCollected ? "#00A676" : INK }}>
+                    {isCollected ? "توی چمدان است ✓" : "بنداز توی چمدان"}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold" style={{ color: "#4A4A63" }}>
+            <span className="flex items-center gap-1.5"><GenderMark a="le" /> مذکر</span>
+            <span className="flex items-center gap-1.5"><GenderMark a="la" /> مؤنث</span>
+            <span className="flex items-center gap-1.5"><GenderMark a="l'" /> قبل از حرف صدادار</span>
+          </p>
+        </section>
+      )}
+
+      {step === "market" && sub === 1 && (
+        <section aria-label="تمرین فلش‌کارت" className="mt-5">
+          <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
+            <div className="rounded-[20px] bg-white/95 px-2 pt-2">
+              <Traveller id={character} mood="happy" size={64} />
+            </div>
+            <div>
+              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Dans la valise</h2>
+              <p className="font-extrabold">حالا واژه‌های چمدان را با فلش‌کارت تمرین کن؛ ضعیف‌ها دوباره برمی‌گردند.</p>
+            </div>
+          </div>
+          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
+            <Flashcards
+              items={lesson.vocab.map((item) => ({ id: `core-${lesson.id}-${item.w}`, v: item }))}
+              strength={learner.strength} onRate={onRate} titleFa="تمرین فلش‌کارت همین درس" />
+          </div>
+        </section>
+      )}
+
+      {step === "workshop" && (
+        <section aria-label="کارگاه گرامر" className="mt-5">
+          <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
+            <div className="rounded-[20px] bg-white/95 px-2 pt-2">
+              <Traveller id={character} mood="thinking" size={64} />
+            </div>
+            <div className="min-w-0">
+              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">{lesson.grammar.title.fr}</h2>
+              <p className="font-extrabold">کارگاه گرامر: {lesson.grammar.title.fa} · اول کشف کن، بعد بلوک‌ها را بچین.</p>
+            </div>
+          </div>
+          <div className="mt-5">{workshopScreen()}</div>
+        </section>
+      )}
+
+      {step === "listen" && (
+        <section aria-label="شنیدن" className="mt-5">
+          <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
+            <div className="rounded-[20px] bg-white/95 px-2 pt-2">
+              <Traveller id={character} mood="thinking" size={64} />
+            </div>
+            <div>
+              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">
+                {sub === 0 ? lesson.phonetique.title.fr : "Écoute et réponds"}
+              </h2>
+              <p className="font-extrabold">{sub === 0 ? `آواشناسی: ${lesson.phonetique.title.fa}` : "شنیدار تازه؛ سؤال‌ها قبل از متن‌اند."}</p>
+            </div>
+          </div>
+          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
+            {sub === 0 ? <PhonetiqueBlock lesson={lesson} /> : <ListeningBlock lesson={lesson} />}
+          </div>
+        </section>
+      )}
+
+      {step === "speak" && (
+        <section aria-label="گفتن و نوشتن" className="mt-5">
+          <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
+            <div className="rounded-[20px] bg-white/95 px-2 pt-2">
+              <Traveller id={character} mood="thinking" size={64} />
+            </div>
+            <div>
+              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">À toi de parler</h2>
+              <p className="font-extrabold">نوبت {c.fa} و توست: بگو، بعد بنویس. اسمت را هم حرف‌به‌حرف بگو: <span dir="ltr" className="font-baloo">{spelled(character)}</span></p>
+            </div>
+          </div>
+          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
+            <ProductionBlock lesson={lesson} />
+          </div>
+        </section>
+      )}
+
+      {step === "postcard" && sub === 0 && (
+        <section aria-label="جمع‌بندی درس" className="mt-5">
+          <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
+            <div className="rounded-[20px] bg-white/95 px-2 pt-2">
+              <Traveller id={character} mood={mood} size={64} />
+            </div>
+            <div>
+              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Je vérifie</h2>
+              <p className="font-extrabold">بدون کمک جواب بده؛ بعد کارت‌پستال شهر را می‌گیری.</p>
+            </div>
+          </div>
+          <div className="mt-5 space-y-3">
+            {lesson.bilan.map((q, i) => (
+              <fieldset key={q.q.fr} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+                <legend className="sr-only">{q.q.fa}</legend>
+                <FrFaText t={q.q} block className="text-[17px] font-medium" />
+                <div className="mt-3 grid gap-2" dir="ltr">
+                  {q.options.map((opt, j) => {
+                    const picked = bilanAnswers[i] === j;
+                    const right = j === q.answer;
+                    return (
+                      <button key={opt} type="button" aria-pressed={picked}
+                        onClick={() => setBilanAnswers((a) => a.map((v, k) => (k === i ? j : v)))}
+                        className="font-fr rounded-2xl border-[3px] px-4 py-2.5 text-left text-[17px] font-medium"
+                        style={{
+                          borderColor: bilanAnswers[i] !== null && right ? "#00A676" : picked ? "#FF5A4E" : "#E4E4F0",
+                          background: bilanAnswers[i] !== null && right ? "#E2F6EC" : picked ? "#FFE9E6" : "#FFFFFF",
+                          color: INK,
+                        }}>
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ))}
+          </div>
+          {bilanDone && (
+            <p role="status" className="mt-4 flex items-center gap-3 text-lg font-extrabold"
+              style={{ color: bilanScore === lesson.bilan.length ? "#00785A" : "#D63A2E" }}>
+              <Traveller id={character} mood={bilanScore === lesson.bilan.length ? "happy" : "oops"} size={44} />
+              {bilanScore === lesson.bilan.length
+                ? "هر سه درست! آمادهٔ کارت‌پستالی."
+                : `${faNum(bilanScore)} از ${faNum(lesson.bilan.length)} درست شد؛ اشکالی ندارد، کارت‌پستال را بگیر و بعداً مرور کن.`}
+            </p>
+          )}
+          <ul className="mt-5 space-y-2">
+            {lesson.canDo.map((cd, i) => (
+              <li key={cd.fr}>
+                <label className="flex cursor-pointer items-start gap-2.5 font-bold">
+                  <input type="checkbox" checked={canDo[i]}
+                    onChange={() => setCanDo((s) => s.map((v, k) => (k === i ? !v : v)))}
+                    className="mt-1.5 h-5 w-5 shrink-0" style={{ accentColor: col.color }} />
+                  <FrFaText t={cd} className="text-[16px]" />
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {step === "postcard" && sub === 1 && (
+        <section aria-label="کارت‌پستال پایان درس" className="mt-5">
+          <div className="relative overflow-hidden rounded-[32px] border-[3px] bg-white shadow-lg" style={{ borderColor: "#E4E4F0" }}>
+            <div className="p-6" style={{ background: col.color, color: col.on }}>
+              <p dir="ltr" className="font-baloo text-left text-lg font-bold opacity-90">Carte postale · Unité 0</p>
+              <h2 dir="ltr" className="font-baloo mt-1 text-left text-4xl font-extrabold leading-tight">
+                Bienvenue, {c.name}&nbsp;!
+              </h2>
+            </div>
+            <div className="flex items-start gap-4 p-6">
+              <div className="shrink-0 rounded-[24px] px-2 pt-2" style={{ background: "#EEF1FF" }}>
+                <Traveller id={character} mood="happy" size={96} />
+              </div>
+              <div className="min-w-0">
+                <p dir="ltr" className="font-baloo text-left text-2xl font-bold">
+                  {c.name} est {c.gender === "f" ? "arrivée" : "arrivé"} !
+                </p>
+                <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
+                  {c.fa} به شهر اول رسید: {faNum(collected.length)} واژه در چمدان، الفبا و نشانه‌ها و حرف‌های ساکت را شناخت.
+                </p>
+                <ul className="mt-3 space-y-1.5">
+                  {lesson.canDo.map((cd) => (
+                    <li key={cd.fr} className="flex items-start gap-2 font-bold">
+                      <span style={{ color: "#00A676" }}><Icon name="check" size={18} strokeWidth={3} /></span>
+                      <FrFaText t={cd} className="text-[15px]" />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            {stamped && (
+              <div className="stamp-in pointer-events-none absolute bottom-24 left-5 grid h-28 w-28 place-items-center rounded-full border-4 text-center"
+                style={{ borderColor: "#FF5A4E", color: "#FF5A4E", background: "rgba(255,255,255,0.82)" }} aria-hidden="true">
+                <span dir="ltr" className="font-baloo text-lg font-extrabold leading-tight">
+                  LIGNE A1<br />0.1 ✓<br />{c.name}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="mt-5">
+            <p className="mb-2 font-extrabold" style={{ color: "#4A4A63" }}>مینی‌ایستگاه این درس هم اینجاست:</p>
+            <MediaCard media={media} />
+          </div>
+        </section>
+      )}
+
+      <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-safe pt-3"
+        style={{ background: "linear-gradient(to top, #FFFFFF 80%, transparent)" }}>
+        <div className="mx-auto w-full max-w-3xl">
+          {step === "postcard" && sub === 1 ? (
+            <div className="flex flex-col gap-2.5">
+              {!stamped ? (
+                <button type="button" disabled={!bilanDone}
+                  onClick={() => { onComplete(lesson.id); setStamped(true); }}
+                  className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold text-white shadow-lg disabled:opacity-40"
+                  style={{ background: col.color }}>
+                  {bilanDone ? "مهر کارت‌پستال را بزن" : "اول به هر سه سؤال جمع‌بندی جواب بده"}
+                </button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => onNextLesson("0-2")}
+                    className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold text-white shadow-lg"
+                    style={{ background: col.color }}>
+                    درس بعدی: ۰.۲ در کلاس
+                  </button>
+                  <button type="button" onClick={onHome}
+                    className="w-full rounded-full border-[3px] bg-white px-6 py-3 text-lg font-extrabold"
+                    style={{ borderColor: INK, color: INK }}>
+                    برگشت به مسیر سفر
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <button type="button" onClick={next}
+              disabled={step === "workshop" && sub === 0 && !discovered}
+              className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold text-white shadow-lg disabled:opacity-40"
+              style={{ background: col.color }}>
+              {step === "arrive" ? `بزن بریم، ${c.fa}!`
+                : step === "market" && sub === 0 ? `ادامه با چمدان (${faNum(collected.length)} واژه)`
+                : step === "postcard" && sub === 0 ? "گرفتن کارت‌پستال"
+                : "ادامه"}
+            </button>
+          )}
+          {done && step !== "postcard" && (
+            <p className="mt-1.5 text-center text-sm font-extrabold" style={{ color: "#00785A" }} role="status">
+              این درس قبلاً تمام شده؛ داری مرور می‌کنی.
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function TalkBubbles({ lines, character }: {
+  lines: { who: string; fr: string; fa: string }[];
+  character: CharId;
+}) {
+  const c = charOf(character);
+  const [shown, setShown] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [current, setCurrent] = useState(-1);
+  useEffect(() => {
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) { setShown(lines.length); return; }
+    setShown(0);
+    const iv = window.setInterval(() => {
+      setShown((n) => {
+        if (n >= lines.length) { window.clearInterval(iv); return n; }
+        return n + 1;
+      });
+    }, 520);
+    return () => window.clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => stopSpeech, []);
+  const playAll = () => {
+    if (playing) { stopSpeech(); setPlaying(false); setCurrent(-1); return; }
+    setShown(lines.length);
+    setPlaying(true);
+    speakSeq(lines.map((l) => l.fr), slow, setCurrent, () => { setPlaying(false); setCurrent(-1); });
+  };
+  return (
+    <div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={playAll} aria-label={playing ? "توقف پخش گفت‌وگو" : "پخش کامل گفت‌وگو"}
+          className="font-baloo flex items-center gap-2 rounded-full px-5 py-2.5 text-lg font-extrabold text-white"
+          style={{ background: "#FF5A4E", color: INK }}>
+          <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "توقف" : "پخش کل گفت‌وگو"}
+        </button>
+        <button type="button" onClick={() => setSlow((s) => !s)} aria-pressed={slow}
+          className="rounded-full border-[3px] bg-white px-4 py-2 font-extrabold"
+          style={{ borderColor: slow ? "#3D5AFE" : "#E4E4F0", color: slow ? "#3D5AFE" : "#4A4A63" }}>
+          سرعت آهسته {slow ? "روشن" : "خاموش"}
+        </button>
+        {shown < lines.length && (
+          <button type="button" onClick={() => setShown(lines.length)}
+            className="rounded-full border-[3px] bg-white px-4 py-2 font-extrabold"
+            style={{ borderColor: "#E4E4F0", color: INK }}>
+            همه را نشان بده
+          </button>
+        )}
+      </div>
+      <ol className="mt-5 space-y-3" dir="ltr">
+        {lines.slice(0, shown).map((line, i) => {
+          const mine = line.who === c.name;
+          const teacher = line.who.startsWith("Mme");
+          return (
+            <li key={i} className={`bubble-in flex items-end gap-2.5 ${mine ? "flex-row-reverse" : ""}`}>
+              {mine ? (
+                <span className="shrink-0 rounded-[16px] px-1 pt-1" style={{ background: "#EEF1FF" }} aria-hidden="true">
+                  <Traveller id={character} mood="hello" size={40} />
+                </span>
+              ) : (
+                <span className="font-baloo grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg font-extrabold text-white"
+                  style={{ background: teacher ? "#8E5CF7" : "#00A676" }} aria-hidden="true">
+                  {line.who.replace("Mme ", "").charAt(0)}
+                </span>
+              )}
+              <div className={`max-w-[84%] rounded-[22px] px-4 py-3 shadow-sm ${current === i ? "speaking-now" : ""}`}
+                style={{
+                  background: mine ? "#3D5AFE" : "#F2F2FA",
+                  color: mine ? "#FFFFFF" : INK,
+                  borderBottomRightRadius: mine ? 6 : 22,
+                  borderBottomLeftRadius: mine ? 22 : 6,
+                }}>
+                <p className="font-baloo text-[13px] font-bold uppercase tracking-wide" style={{ opacity: 0.85 }}>{line.who}</p>
+                <div className="mt-0.5 flex items-start gap-2">
+                  <Fr fr={line.fr} fa={line.fa} className="text-[19px] font-medium leading-snug" />
+                  <AudioBtn text={line.fr} slow={slow} small label={`پخش جملهٔ ${faNum(i + 1)}`} />
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 
 /* ---------------- app ---------------- */
 
@@ -2583,7 +3566,7 @@ export function App() {
       hydrated.current = true;
       try {
         const parsed = JSON.parse(progress.data.state) as {
-          done?: unknown; strength?: unknown; projet?: unknown; unitBilan?: unknown;
+          done?: unknown; strength?: unknown; projet?: unknown; unitBilan?: unknown; character?: unknown;
         };
         const projet: Record<string, boolean> = {};
         if (parsed.projet === true) projet["1"] = true;
@@ -2604,8 +3587,10 @@ export function App() {
           strength: parsed.strength && typeof parsed.strength === "object" ? parsed.strength as Record<string, number> : {},
           projet,
           unitBilan,
+          character: typeof parsed.character === "string" ? parsed.character : undefined,
         });
       } catch { /* keep empty */ }
+      setReady(true);
     }
   }, [progress.data]);
 
@@ -2641,25 +3626,30 @@ export function App() {
     : undefined;
   const viewUnit = viewContent ? UNITS.find((u) => u.n === viewContent.n) ?? UNITS[0]! : undefined;
   const [anchorGrammar, setAnchorGrammar] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const character = charOf(learner.character).id;
+  const showChoose = ready && (!learner.character || choosing);
+  const newSurface = showChoose || view.name === "home" || (view.name === "lesson" && view.id === "0-1");
   const go = (v: View) => { setAnchorGrammar(false); setView(v); window.scrollTo({ top: 0 }); };
   const openLessonFromMap = (id: string) => { setAnchorGrammar(true); setView({ name: "lesson", id }); };
 
   return (
     <PinCtx.Provider value={pin}>
       <div dir="rtl" data-theme={night ? "night" : "day"} className="font-fa min-h-screen"
-        style={{ background: "var(--bg)", color: "var(--text)" }}>
-        <SafeAreaTopScrim backgroundColor="var(--bg)" />
-        <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-4 sm:px-6">
+        style={{ background: newSurface ? "#FFFFFF" : "var(--bg)", color: newSurface ? INK : "var(--text)" }}>
+        <SafeAreaTopScrim backgroundColor={newSurface ? "#FFFFFF" : "var(--bg)"} />
+        {!showChoose && (<header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-4 sm:px-6">
           <button type="button" onClick={() => setView({ name: "home" })} aria-label="برگشت به فهرست دوره"
             className="flex items-baseline gap-2">
-            <span dir="ltr" className="font-display text-2xl font-black">Ligne <span style={{ color: "var(--teal)" }}>A1</span></span>
+            <span dir="ltr" className="font-baloo text-[28px] font-extrabold">Ligne <span style={{ color: "#3D5AFE" }}>A1</span></span>
             <span className="text-sm font-bold" style={{ color: "var(--dim)" }}>فرانسه از صفر</span>
           </button>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => go({ name: "map" })} aria-label="بازکردن نقشهٔ گرامر"
-              aria-current={view.name === "map" ? "page" : undefined}
+              aria-current={!showChoose && view.name === "map" ? "page" : undefined}
               className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-extrabold"
-              style={view.name === "map"
+              style={!showChoose && view.name === "map"
                 ? { background: "var(--teal)", borderColor: "var(--teal)", color: "#fff" }
                 : { borderColor: "var(--border)", background: "var(--surface)" }}>
               <Icon name="pinIcon" size={15} /> نقشهٔ گرامر
@@ -2684,15 +3674,21 @@ export function App() {
               <Icon name={night ? "sun" : "moon"} size={17} />
             </button>
           </div>
-        </header>
+        </header>)}
 
-        {view.name === "home" && (
-          <Home learner={learner}
+        {showChoose ? (
+          <ChooseScreen current={learner.character}
+            onCancel={learner.character ? () => setChoosing(false) : undefined}
+            onPick={(id) => { update({ ...learner, character: id }); setChoosing(false); go({ name: "home" }); }} />
+        ) : view.name === "home" && (
+          <HomePath learner={learner} character={character} streak={streak}
             onOpenUnit={(n) => go({ name: "unit", n })}
             onOpenLesson={(id) => go({ name: "lesson", id })}
-            onOpenMap={() => go({ name: "map" })} />
+            onOpenMap={() => go({ name: "map" })}
+            onOpenDeck={(n) => go({ name: "deck", n })}
+            onChangeCharacter={() => setChoosing(true)} />
         )}
-        {view.name === "unit" && viewContent && viewUnit && (
+        {!showChoose && view.name === "unit" && viewContent && viewUnit && (
           <UnitView key={viewContent.n} content={viewContent} unit={viewUnit} learner={learner}
             onOpenLesson={(id) => go({ name: "lesson", id })}
             onOpenDeck={() => go({ name: "deck", n: viewContent.n })}
@@ -2703,16 +3699,25 @@ export function App() {
               unitBilan: { ...learner.unitBilan, [String(viewContent.n)]: Math.max(score, learner.unitBilan[String(viewContent.n)] ?? 0) },
             })} />
         )}
-        {view.name === "deck" && viewContent && viewUnit && (
+        {!showChoose && view.name === "deck" && viewContent && viewUnit && (
           <DeckView key={viewContent.n} content={viewContent} unit={viewUnit} learner={learner} onRate={rate}
             onBack={() => go({ name: "unit", n: viewContent.n })} />
         )}
-        {view.name === "map" && (
+        {!showChoose && view.name === "map" && (
           <GrammarMapPage learner={learner} focusPointId={view.focus}
             onOpenLesson={openLessonFromMap}
             onBack={() => go({ name: "home" })} />
         )}
-        {view.name === "lesson" && lessonEntry && (
+        {!showChoose && view.name === "lesson" && lessonEntry && lessonEntry.lesson.id === "0-1" && (
+          <Lesson01 key="0-1" lesson={lessonEntry.lesson} learner={learner} character={character}
+            media={lessonEntry.content.media[lessonEntry.lesson.mediaIndex] ?? lessonEntry.content.media[0]!}
+            onRate={rate} onComplete={completeLesson}
+            onBack={() => go({ name: "unit", n: 0 })}
+            onHome={() => go({ name: "home" })}
+            onNextLesson={(id) => go({ name: "lesson", id })}
+            onOpenMap={(pointId) => go({ name: "map", focus: pointId })} />
+        )}
+        {!showChoose && view.name === "lesson" && lessonEntry && lessonEntry.lesson.id !== "0-1" && (
           <LessonView key={lessonEntry.lesson.id}
             content={lessonEntry.content} unit={lessonEntry.unit} lesson={lessonEntry.lesson}
             next={nextEntry ? { content: nextEntry.content, lesson: nextEntry.lesson } : null}
@@ -2724,11 +3729,11 @@ export function App() {
             anchorGrammar={anchorGrammar} />
         )}
 
-        <footer className="mx-auto w-full max-w-5xl px-4 pb-10 sm:px-6">
+        {!newSurface && (<footer className="mx-auto w-full max-w-5xl px-4 pb-10 sm:px-6">
           <p className="border-t-2 border-dashed pt-4 text-sm font-bold leading-relaxed" style={{ borderColor: "var(--border)", color: "var(--dim)" }}>
             روش: سند و گفت‌وگو اول، کشف گرامر از مثال، تمرین و تولید بعد — با الهام از Édito، Odyssée و TV5Monde. همهٔ متن‌ها و تمرین‌ها اصلی‌اند؛ موسیقی، سریال و پادکست از منبع رسمی‌شان باز می‌شوند.
           </p>
-        </footer>
+        </footer>)}
       </div>
     </PinCtx.Provider>
   );

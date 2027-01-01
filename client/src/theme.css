@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,900;1,9..144,600&family=Jost:wght@400;500;600;700&family=Vazirmatn:wght@400;500;700;800&family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,900;1,9..144,600&family=Jost:wght@400;500;600;700&family=Vazirmatn:wght@400;500;700;800&family=Space+Mono:wght@400;700&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -58,6 +58,44 @@
 }
 
 .font-display { font-family: "Fraunces", "Vazirmatn", Georgia, serif; }
+.font-baloo { font-family: "Baloo 2", "Vazirmatn", system-ui, sans-serif; }
+
+/* redesign sample: white base, ink, vivid city colours */
+.city-ink { color: #17172B; }
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bubble-in { animation: bubble-in 0.35s ease-out both; }
+@keyframes fly-to-case {
+  0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+  60% { transform: translateY(-46px) scale(0.72) rotate(-6deg); opacity: 0.95; }
+  100% { transform: translateY(26px) scale(0.28) rotate(4deg); opacity: 0; }
+}
+.fly-to-case { animation: fly-to-case 0.5s ease-in both; }
+@keyframes case-bounce {
+  0% { transform: scale(1); } 40% { transform: scale(1.14) rotate(-2deg); } 100% { transform: scale(1); }
+}
+.case-bounce { animation: case-bounce 0.4s ease-out both; }
+@keyframes stamp-in {
+  0% { transform: scale(2.4) rotate(-24deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(-12deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+}
+.stamp-in { animation: stamp-in 0.45s ease-out both; }
+@keyframes block-snap {
+  0% { transform: scale(1.18); } 100% { transform: scale(1); }
+}
+.block-snap { animation: block-snap 0.22s ease-out both; }
+@keyframes traveller-bob {
+  0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); }
+}
+.traveller-bob { animation: traveller-bob 2.2s ease-in-out infinite; }
+.path-traveller { transition: top 0.5s ease-in-out, inset-inline-start 0.5s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .bubble-in, .fly-to-case, .case-bounce, .stamp-in, .block-snap, .traveller-bob { animation: none; }
+  .path-traveller { transition: none; }
+}
 .font-fr { font-family: "Jost", "Vazirmatn", system-ui, sans-serif; }
 .font-fa { font-family: "Vazirmatn", system-ui, sans-serif; }
 .font-code { font-family: "Space Mono", monospace; }
