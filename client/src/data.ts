@@ -20,7 +20,7 @@ export type Unit = {
 
 export const UNITS: Unit[] = [
   { n: 0, title: "Bienvenue", fa: "خوش آمدی", goal: { fr: "Reconnaître les sons du français et dire les premiers mots.", fa: "شناختن صداهای فرانسه و گفتن اولین کلمه‌ها" }, grammar: "l'alphabet · les sons · tu / vous", vocab: "la classe · les nombres 0–20", color: "#E9B44C", tint: "var(--sand)" },
-  { n: 1, title: "Rencontres", fa: "آشنایی‌ها", goal: { fr: "Saluer, se présenter, dire son âge, sa nationalité et sa profession.", fa: "سلام‌کردن، معرفی خود، گفتن سن، ملیت و شغل" }, grammar: "s'appeler · être · avoir · quel · ne…pas", vocab: "saluer · pays · professions · nombres 21–100", color: "#0F766E", tint: "var(--sage)" },
+  { n: 1, title: "Rencontres", fa: "آشنایی‌ها", goal: { fr: "Saluer, se présenter, dire son âge, sa nationalité et sa profession.", fa: "سلام‌کردن، معرفی خود، گفتن سن، ملیت و شغل" }, grammar: "pronoms · être · s'appeler · genre · articles · avoir", vocab: "saluer · pays · professions · nombres 21–100", color: "#0F766E", tint: "var(--sage)" },
   { n: 2, title: "Près de moi", fa: "نزدیک من", goal: { fr: "Parler de sa famille, de ses goûts et de son quartier.", fa: "حرف‌زدن از خانواده، سلیقه‌ها و محله" }, grammar: "verbes en -er · aimer / préférer · possessifs · il y a", vocab: "la famille · les loisirs · le quartier", color: "#E4572E", tint: "var(--rose)" },
   { n: 3, title: "À table", fa: "سر سفره", goal: { fr: "Faire les courses et commander au café ou au restaurant.", fa: "خریدکردن و سفارش‌دادن در کافه یا رستوران" }, grammar: "articles partitifs · quantités · je voudrais · vouloir / pouvoir", vocab: "la nourriture · les magasins · les prix", color: "#C9517F", tint: "var(--rose)" },
   { n: 4, title: "En ville", fa: "در شهر", goal: { fr: "Demander son chemin et donner rendez-vous en ville.", fa: "پرسیدن مسیر و قرارگذاشتن در شهر" }, grammar: "aller · au / à la / aux · prépositions de lieu · l'impératif", vocab: "la ville · les transports · les directions", color: "#2E6E9E", tint: "var(--sky)" },
@@ -154,19 +154,19 @@ export const LESSONS: Lesson[] = [
     id: "1-1", num: "1.1", title: "Bonjour !", fa: "سلام‌کردن", minutes: 20,
     objectifs: [
       { fr: "Saluer quelqu'un le matin, le soir, et entre amis.", fa: "سلام‌کردن صبح، عصر و بین دوست‌ها" },
-      { fr: "Demander « comment allez-vous ? » et répondre.", fa: "پرسیدن «چطورید؟» و جواب‌دادن" },
-      { fr: "Dire merci, s'il vous plaît et au revoir.", fa: "گفتن ممنون، لطفاً و خداحافظ" },
+      { fr: "Dire je, tu, il, elle, nous, vous, ils, elles.", fa: "گفتن ضمیرهای je و tu و il و elle و nous و vous و ils و elles" },
+      { fr: "Choisir tu pour un ami et vous pour être poli.", fa: "انتخاب tu برای دوست و vous برای ادب" },
     ],
     scene: { fr: "Le matin, à la boulangerie. Madame Leroy entre dans le magasin de Karim.", fa: "صبح، در نانوایی. خانم لُروآ وارد مغازهٔ کریم می‌شود." },
     dialogue: [
       { who: "Karim", fr: "Bonjour, madame ! Comment allez-vous aujourd'hui ?", fa: "سلام خانم! امروز چطورید؟" },
       { who: "Mme Leroy", fr: "Bonjour, Karim ! Je vais très bien, merci. Et vous ?", fa: "سلام کریم! خیلی خوبم، ممنون. شما چطور؟" },
-      { who: "Karim", fr: "Ça va bien, merci. Vous désirez ?", fa: "خوبم، ممنون. چه میل دارید؟" },
-      { who: "Mme Leroy", fr: "Un croissant, s'il vous plaît.", fa: "یک کروسان، لطفاً." },
-      { who: "Karim", fr: "Voilà votre croissant, madame.", fa: "بفرمایید، کروسان‌تان خانم." },
-      { who: "Mme Leroy", fr: "Merci beaucoup ! Bonne journée !", fa: "خیلی ممنون! روز خوبی داشته باشید!" },
-      { who: "Karim", fr: "Merci, à vous aussi. Au revoir, madame !", fa: "ممنون، شما هم همین‌طور. خداحافظ خانم!" },
-      { who: "Mme Leroy", fr: "Au revoir, Karim. À demain !", fa: "خداحافظ کریم. تا فردا!" },
+      { who: "Sara", fr: "Bonjour ! Salut, Hugo ! Tu vas bien ?", fa: "سلام! سلام هوگو! خوبی؟" },
+      { who: "Hugo", fr: "Salut, Sara ! Ça va bien, merci. Et toi ? Et Léa, elle est là ?", fa: "سلام سارا! خوبم، ممنون. تو چطوری؟ و لئا، او اینجاست؟" },
+      { who: "Sara", fr: "Oui, elle est là. Et les croissants, ils sont là ?", fa: "بله، او اینجاست. و کروسان‌ها، آن‌ها اینجایند؟" },
+      { who: "Karim", fr: "Oui, ils sont là ! Vous désirez ?", fa: "بله، اینجایند! چه میل دارید؟" },
+      { who: "Mme Leroy", fr: "Un croissant pour nous, s'il vous plaît.", fa: "یک کروسان برای ما، لطفاً." },
+      { who: "Karim", fr: "Voilà ! Bonne journée à vous !", fa: "بفرمایید! روز خوبی داشته باشید!" },
     ],
     vocab: [
       v("bonjour", "سلام، روز بخیر", "Bonjour, madame !", "سلام خانم!", "sun", "#E9B44C"),
@@ -177,15 +177,21 @@ export const LESSONS: Lesson[] = [
       v("s'il vous plaît", "لطفاً", "Un café, s'il vous plaît.", "یک قهوه، لطفاً.", "please", "#7A5EA8"),
       v("madame", "خانم", "Bonjour, madame Leroy.", "سلام خانم لروآ.", "woman", "#C9517F"),
       v("monsieur", "آقا", "Merci, monsieur.", "ممنون آقا.", "man", "#2E6E9E"),
-      v("le matin", "صبح", "Le matin, je dis bonjour.", "صبح می‌گویم سلام.", "sunrise", "#E9B44C", "le"),
-      v("le soir", "عصر و اول شب", "Le soir, on dit bonsoir.", "عصر می‌گوییم عصر بخیر.", "sunset", "#E4572E", "le"),
+      v("le matin", "صبح", "Bonjour ! Le matin, ça va ?", "سلام! صبح، چطوری؟", "sunrise", "#E9B44C", "le"),
+      v("le soir", "عصر و اول شب", "Bonsoir ! Le soir, ça va ?", "عصر بخیر! عصر، چطوری؟", "sunset", "#E4572E", "le"),
       v("la journée", "روز", "Bonne journée !", "روز خوبی داشته باشی!", "day", "#0F766E", "la"),
       v("la nuit", "شب", "Bonne nuit !", "شب بخیر!", "night", "#33414D", "la"),
       v("à demain", "تا فردا", "À demain, Karim !", "تا فردا کریم!", "calendar", "#2E7D5B"),
       v("ça va ?", "چطوری؟ / خوبی؟", "Salut ! Ça va ?", "سلام! چطوری؟", "smile", "#E4572E"),
+      v("je", "من", "Je vais très bien, merci.", "خیلی خوبم، ممنون.", "person", "#FF5A4E"),
+      v("tu", "تو (دوستانه)", "Tu vas bien ?", "خوبی؟", "person", "#00A676"),
+      v("il / elle", "او (مذکر / مؤنث)", "Elle est là.", "او اینجاست.", "people", "#3D5AFE"),
+      v("nous", "ما", "Un croissant pour nous, s'il vous plaît.", "یک کروسان برای ما، لطفاً.", "people", "#EC4899"),
+      v("vous", "شما (مؤدبانه یا جمع)", "Comment allez-vous ?", "چطورید؟", "people", "#F97316"),
+      v("ils / elles", "آن‌ها (مذکر / مؤنث)", "Ils sont là, les croissants !", "آن‌ها اینجایند، کروسان‌ها!", "people", "#8E5CF7"),
     ],
     grammar: {
-      title: { fr: "Tu ou vous ?", fa: "«تو» یا «شما»؟" },
+      title: { fr: "Je, tu, il… : les pronoms", fa: "ضمیرهای فاعلی: je و tu و il…" },
       examples: [
         { fr: "Comment allez-vous, madame ?", fa: "چطورید خانم؟", mark: "vous" },
         { fr: "Un croissant, s'il vous plaît.", fa: "یک کروسان، لطفاً.", mark: "vous" },
@@ -231,13 +237,13 @@ export const LESSONS: Lesson[] = [
       lines: [
         { who: "Léa", fr: "Bonjour ! C'est Léa.", fa: "سلام! لئام." },
         { who: "Léa", fr: "Je vais très bien, merci !", fa: "خیلی خوبم، ممنون!" },
-        { who: "Léa", fr: "On se voit ce soir à la maison ?", fa: "امشب خانه همدیگر را می‌بینیم؟" },
+        { who: "Léa", fr: "Et toi, tu vas bien ?", fa: "و تو، خوبی؟" },
         { who: "Léa", fr: "Bonne journée et à ce soir !", fa: "روز خوبی داشته باشی و تا امشب!" },
       ],
       questions: [
         { q: { fr: "Qui parle ?", fa: "چه کسی صحبت می‌کند؟" }, options: ["Karim", "Léa", "Madame Leroy"], answer: 1, why: "«C'est Léa» یعنی «لئام»." },
         { q: { fr: "Comment va Léa ?", fa: "حال لئا چطور است؟" }, options: ["Elle va très bien.", "Elle est fatiguée.", "Elle ne va pas bien."], answer: 0, why: "«Je vais très bien» = خیلی خوبم." },
-        { q: { fr: "Quand est le rendez-vous ?", fa: "قرار کی است؟" }, options: ["Demain matin", "Ce soir", "À midi"], answer: 1, why: "«ce soir» = امشب." },
+        { q: { fr: "Léa dit « et toi ». « Toi », c'est…", fa: "لئا می‌گوید «et toi». یعنی…" }, options: ["un ami", "un professeur", "un croissant"], answer: 0, why: "«tu / toi» برای دوست است." },
       ],
     },
     production: {
@@ -254,10 +260,11 @@ export const LESSONS: Lesson[] = [
     mediaIndex: 0,
     bilan: [
       { q: { fr: "À un client, on dit…", fa: "به مشتری می‌گوییم…" }, options: ["Salut !", "Bonjour, monsieur.", "À demain, mon ami !"], answer: 1 },
-      { q: { fr: "« Comment allez-vous ? » — la bonne réponse :", fa: "جواب درست کدام است؟" }, options: ["Je m'appelle Sara.", "Très bien, merci.", "Un croissant, s'il vous plaît."], answer: 1 },
+      { q: { fr: "« Nous », c'est…", fa: "«nous» یعنی…" }, options: ["moi + toi", "un professeur", "Léa seulement"], answer: 0 },
       { q: { fr: "Le soir, quand on arrive, on dit…", fa: "عصر هنگام رسیدن می‌گوییم…" }, options: ["Bonne nuit !", "Bonsoir !", "À demain !"], answer: 1 },
     ],
     canDo: [
+      { fr: "Je peux dire je, tu, il, elle, nous, vous, ils, elles.", fa: "می‌توانم ضمیرهای فاعلی را بگویم." },
       { fr: "Je peux saluer avec tu et avec vous.", fa: "می‌توانم با tu و vous سلام کنم." },
       { fr: "Je peux demander et dire comment ça va.", fa: "می‌توانم حال بپرسم و بگویم چطورم." },
       { fr: "Je peux dire merci, s'il vous plaît et au revoir.", fa: "می‌توانم ممنون، لطفاً و خداحافظ بگویم." },
@@ -266,20 +273,20 @@ export const LESSONS: Lesson[] = [
   {
     id: "1-2", num: "1.2", title: "Je m'appelle…", fa: "معرفی خودم", minutes: 22,
     objectifs: [
-      { fr: "Dire son prénom et demander le prénom de quelqu'un.", fa: "گفتن اسم خود و پرسیدن اسم دیگری" },
-      { fr: "Présenter une personne : « C'est Hugo. »", fa: "معرفی یک نفر: «این هوگوست.»" },
+      { fr: "Dire je suis, tu es, il est… : être, toutes les formes.", fa: "گفتن همهٔ شکل‌های être: je suis و tu es و il est…" },
+      { fr: "Dire je m'appelle, tu t'appelles, il s'appelle.", fa: "گفتن je m'appelle و tu t'appelles و il s'appelle" },
       { fr: "Dire « enchanté » et « bienvenue ».", fa: "گفتن «خوشبختم» و «خوش آمدی»" },
     ],
     scene: { fr: "Le premier jour du cours de français. La professeure accueille les étudiants.", fa: "روز اول کلاس فرانسه. معلم از دانشجوها استقبال می‌کند." },
     dialogue: [
       { who: "Mme Dubois", fr: "Bonjour à tous ! Je m'appelle Claire Dubois. Et vous, comment vous vous appelez ?", fa: "سلام به همه! اسم من کلر دوبواست. شما اسمتان چیست؟" },
-      { who: "Sara", fr: "Bonjour, madame. Je m'appelle Sara.", fa: "سلام خانم. اسم من ساراست." },
+      { who: "Sara", fr: "Bonjour, madame. Je m'appelle Sara. Je suis étudiante.", fa: "سلام خانم. اسم من ساراست. دانشجوام." },
       { who: "Mme Dubois", fr: "Enchantée, Sara ! Et toi, comment tu t'appelles ?", fa: "خوشبختم سارا! و تو، اسمت چیست؟" },
       { who: "Hugo", fr: "Moi, c'est Hugo. Je suis étudiant.", fa: "من هوگوام. دانشجوام." },
-      { who: "Sara", fr: "Enchantée, Hugo !", fa: "خوشبختم هوگو!" },
-      { who: "Hugo", fr: "Tu es nouvelle ici ?", fa: "تازه آمده‌ای اینجا؟" },
-      { who: "Sara", fr: "Oui, c'est mon premier cours. Je suis un peu timide.", fa: "بله، اولین کلاسم است. یک کم خجالتی‌ام." },
-      { who: "Mme Dubois", fr: "Bienvenue, Sara ! Ici, tout le monde est gentil.", fa: "خوش آمدی سارا! اینجا همه مهربان‌اند." },
+      { who: "Sara", fr: "Enchantée, Hugo ! Tu es nouveau ici ?", fa: "خوشبختم هوگو! تازه آمده‌ای اینجا؟" },
+      { who: "Hugo", fr: "Oui, je suis nouveau. Et elle, elle s'appelle Léa. Elle est étudiante aussi.", fa: "بله، تازه آمده‌ام. و او، اسمش لئاست. او هم دانشجوست." },
+      { who: "Mme Dubois", fr: "Bienvenue ! Vous êtes prêts ?", fa: "خوش آمدید! آماده‌اید؟" },
+      { who: "Sara", fr: "Oui, nous sommes prêts ! Ils sont là, Léa et Noah.", fa: "بله، آماده‌ایم! آن‌ها اینجایند، لئا و نوآ." },
     ],
     vocab: [
       v("s'appeler", "نامیده‌شدن، اسم کسی بودن", "Je m'appelle Sara.", "اسم من ساراست.", "tag", "#0F766E"),
@@ -296,9 +303,11 @@ export const LESSONS: Lesson[] = [
       v("gentil / gentille", "مهربان", "Tout le monde est gentil.", "همه مهربان‌اند.", "heart", "#C9517F"),
       v("premier / première", "اولین", "C'est mon premier jour.", "اولین روزم است.", "flag", "#E9B44C"),
       v("tout le monde", "همه", "Bonjour à tout le monde !", "سلام به همه!", "people", "#2E7D5B"),
+      v("être", "بودن", "Je suis étudiante.", "دانشجوام.", "check", "#FF5A4E"),
+      v("prêt / prête", "آماده", "Vous êtes prêts ?", "آماده‌اید؟", "flag", "#00A676"),
     ],
     grammar: {
-      title: { fr: "S'appeler et être", fa: "فعل‌های s'appeler و être" },
+      title: { fr: "Être et s'appeler", fa: "فعل‌های être و s'appeler" },
       examples: [
         { fr: "Je m'appelle Sara.", fa: "اسم من ساراست.", mark: "je m'appelle" },
         { fr: "Comment tu t'appelles ?", fa: "اسمت چیست؟", mark: "tu t'appelles" },
@@ -375,7 +384,7 @@ export const LESSONS: Lesson[] = [
     canDo: [
       { fr: "Je peux dire mon prénom et demander un prénom.", fa: "می‌توانم اسمم را بگویم و اسم بپرسم." },
       { fr: "Je peux présenter une personne.", fa: "می‌توانم یک نفر را معرفی کنم." },
-      { fr: "Je peux conjuguer s'appeler et être (je, tu, il/elle).", fa: "می‌توانم s'appeler و être را صرف کنم." },
+      { fr: "Je peux dire être et s'appeler avec tous les pronoms.", fa: "می‌توانم être و s'appeler را با همهٔ ضمیرها بگویم." },
     ],
   },
   {
@@ -395,6 +404,8 @@ export const LESSONS: Lesson[] = [
       { who: "Aïcha", fr: "Non, je suis médecin. Et toi, Hugo, tu fais quoi ?", fa: "نه، پزشکم. و تو هوگو، چه کار می‌کنی؟" },
       { who: "Hugo", fr: "Je suis étudiant en musique. Je suis français, de Lyon.", fa: "دانشجوی موسیقی‌ام. فرانسوی‌ام، اهل لیون." },
       { who: "Sara", fr: "Moi, je suis architecte. J'adore Paris !", fa: "من معمارم. عاشق پاریسم!" },
+      { who: "Hugo", fr: "Vous êtes contentes, les filles ?", fa: "دخترها، خوشحالید؟" },
+      { who: "Sara", fr: "Oui, très contentes !", fa: "بله، خیلی خوشحالیم!" },
     ],
     vocab: [
       v("le pays", "کشور", "L'Iran est un grand pays.", "ایران کشور بزرگی است.", "globe", "#0F766E", "le"),
@@ -411,9 +422,13 @@ export const LESSONS: Lesson[] = [
       v("adorer", "عاشق چیزی بودن، خیلی دوست‌داشتن", "J'adore Paris !", "عاشق پاریسم!", "heart", "#E4572E"),
       v("mais", "ولی، اما", "Je suis timide, mais gentille.", "خجالتی‌ام، ولی مهربانم.", "swap", "#E9B44C"),
       v("faire", "انجام‌دادن؛ «tu fais quoi ?» یعنی چه کار می‌کنی؟", "Tu fais quoi dans la vie ?", "در زندگی چه کار می‌کنی؟ (شغلت چیست؟)", "tools", "#2E7D5B"),
+      v("masculin / féminin", "مذکر / مؤنث", "Iranien est masculin, iranienne est féminin.", "iranien مذکر است، iranienne مؤنث.", "swap", "#3D5AFE"),
+      v("la nationalité", "ملیت", "Ma nationalité, c'est iranienne.", "ملیتم ایرانی است.", "globe", "#00A676", "la"),
+      v("la profession", "شغل، حرفه", "Ma profession, c'est architecte.", "شغلم معماری است.", "briefcase", "#F97316", "la"),
+      v("content / contente", "خوشحال", "Nous sommes contentes !", "خوشحالیم!", "smile", "#EC4899"),
     ],
     grammar: {
-      title: { fr: "Être + nationalité / profession, et en / au / à", fa: "être + ملیت/شغل، و en / au / à" },
+      title: { fr: "Masculin, féminin : ça s'accorde", fa: "مذکر و مؤنث: هماهنگی" },
       examples: [
         { fr: "Je suis iranienne.", fa: "ایرانی‌ام.", mark: "suis iranienne" },
         { fr: "Aïcha est médecin.", fa: "عایشه پزشک است.", mark: "est médecin" },
@@ -505,10 +520,10 @@ export const LESSONS: Lesson[] = [
       { who: "Sara", fr: "J'ai vingt-six ans. Et toi ?", fa: "بیست‌وشش سالمه. تو چطور؟" },
       { who: "Hugo", fr: "Moi, j'ai vingt-trois ans. On échange nos numéros ?", fa: "من بیست‌وسه سالمه. شماره‌هامون رو ردوبدل کنیم؟" },
       { who: "Sara", fr: "Oui, avec plaisir ! Mon numéro, c'est le zéro six, douze, trente-quatre, cinquante-six, soixante-dix-huit.", fa: "بله، با کمال میل! شماره‌ام: صفر شش، دوازده، سی‌وچهار، پنجاه‌وشش، هفتادوهشت." },
-      { who: "Hugo", fr: "Zéro six, douze, trente-quatre… C'est noté ! Et ton adresse e-mail ?", fa: "صفر شش، دوازده، سی‌وچهار… یادداشت شد! و ایمیلت؟" },
-      { who: "Sara", fr: "sara point teheran arobase gmail point com.", fa: "سارا نقطه تهران ات جیمیل نقطه کام." },
-      { who: "Hugo", fr: "Merci ! Je t'envoie un message ce soir.", fa: "ممنون! امشب بهت پیام می‌دم." },
-      { who: "Sara", fr: "D'accord, à ce soir, Hugo !", fa: "باشه، تا امشب هوگو!" },
+      { who: "Hugo", fr: "Zéro six, douze, trente-quatre… C'est noté ! Tu as une adresse e-mail ?", fa: "صفر شش، دوازده، سی‌وچهار… یادداشت شد! آدرس ایمیل داری؟" },
+      { who: "Sara", fr: "Oui ! sara point teheran arobase gmail point com.", fa: "بله! سارا نقطه تهران ات جیمیل نقطه کام." },
+      { who: "Hugo", fr: "Merci ! Je t'envoie un message ce soir. Tu as des questions ?", fa: "ممنون! امشب بهت پیام می‌دم. سؤال داری؟" },
+      { who: "Sara", fr: "Non, merci. Les questions, c'est pour demain. À ce soir, Hugo !", fa: "نه، ممنون. سؤال‌ها برای فرداست. تا امشب هوگو!" },
     ],
     vocab: [
       v("l'âge", "سن", "Tu as quel âge ?", "چند سالته؟", "cake", "#E4572E", "l'"),
@@ -525,9 +540,13 @@ export const LESSONS: Lesson[] = [
       v("ce soir", "امشب", "À ce soir !", "تا امشب!", "moon", "#33414D"),
       v("d'accord", "باشه، موافقم", "D'accord, à demain !", "باشه، تا فردا!", "check", "#2E7D5B"),
       v("vingt / trente / quarante", "بیست / سی / چهل", "Vingt, trente, quarante…", "بیست، سی، چهل…", "numbers", "#E9B44C"),
+      v("le / la / les", "حرف تعریف معین (آن)", "Les questions, c'est pour demain.", "سؤال‌ها برای فرداست.", "tag", "#3D5AFE"),
+      v("un / une / des", "حرف تعریف نامعین (یک / چند)", "Tu as une adresse e-mail ?", "آدرس ایمیل داری؟", "tag", "#EC4899"),
+      v("avoir", "داشتن", "J'ai vingt-six ans.", "بیست‌وشش سالمه.", "heart", "#00A676"),
+      v("la question", "سؤال", "Tu as des questions ?", "سؤال داری؟", "question", "#F97316", "la"),
     ],
     grammar: {
-      title: { fr: "Avoir pour l'âge, et les nombres", fa: "avoir برای سن، و عددها" },
+      title: { fr: "Le, la, un, une… et avoir", fa: "حرف‌های تعریف و فعل avoir" },
       examples: [
         { fr: "J'ai vingt-six ans.", fa: "بیست‌وشش سالمه.", mark: "j'ai" },
         { fr: "Tu as quel âge ?", fa: "چند سالته؟", mark: "tu as" },
@@ -597,7 +616,7 @@ export const LESSONS: Lesson[] = [
     bilan: [
       { q: { fr: "« Tu as quel âge ? » — la bonne réponse :", fa: "جواب درست کدام است؟" }, options: ["Je suis vingt-trois ans.", "J'ai vingt-trois ans.", "Je m'appelle vingt-trois."], answer: 1 },
       { q: { fr: "80 se dit…", fa: "۸۰ چطور گفته می‌شود؟" }, options: ["Soixante-vingt", "Quatre-vingts", "Huitante"], answer: 1 },
-      { q: { fr: "« Je n'ai pas ton numéro » veut dire…", fa: "این جمله یعنی…" }, options: ["شماره‌ات را دارم", "شماره‌ات را ندارم", "شماره‌ات چند است؟"], answer: 1 },
+      { q: { fr: "___ adresse e-mail de Sara, c'est sara point teheran…", fa: "جای خالی کدام است؟" }, options: ["Le", "La", "Les"], answer: 1 },
     ],
     canDo: [
       { fr: "Je peux dire mon âge et demander l'âge.", fa: "می‌توانم سنم را بگویم و سن بپرسم." },
@@ -703,7 +722,7 @@ export const UNIT_BILAN: { q: FrFa; options: string[]; answer: number; why: stri
   { q: { fr: "Il ___ trente ans.", fa: "جای خالی کدام است؟" }, options: ["est", "a", "s'appelle"], answer: 1, why: "سن با avoir: il a trente ans." },
   { q: { fr: "Elle habite ___ Montréal, ___ Canada.", fa: "جاهای خالی کدام‌اند؟" }, options: ["à / au", "en / à", "au / en"], answer: 0, why: "à + شهر، au + کشور مذکر." },
   { q: { fr: "90 se dit…", fa: "۹۰ چطور گفته می‌شود؟" }, options: ["neufante", "quatre-vingt-dix", "soixante-trente"], answer: 1, why: "quatre-vingt-dix = ۴×۲۰+۱۰." },
-  { q: { fr: "« Je ne suis pas étudiant » veut dire…", fa: "این جمله یعنی…" }, options: ["دانشجوام", "دانشجو نیستم", "دانشجوی خوبی‌ام"], answer: 1, why: "ne…pas = نفی." },
+  { q: { fr: "Tu as ___ questions ?", fa: "جای خالی کدام است؟" }, options: ["des", "la", "le"], answer: 0, why: "questions جمع است: des questions." },
 ];
 
 /* ---------------- whole-course builders (units 0, 2–10) ----------------

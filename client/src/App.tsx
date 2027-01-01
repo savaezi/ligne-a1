@@ -3,6 +3,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { api } from "./api";
 import { WordArt } from "./word-art";
+/* Pre-generated dialogue MP3s (binary). A text-only snapshot of this repo
+   cannot carry them; they must be committed with a binary-capable push.
+   If a file fails to load at runtime, playback falls back to browser TTS. */
+import audio01L1Teacher from "./assets/audio/0-1-line1-teacher.mp3";
+import audio01L2Teacher from "./assets/audio/0-1-line2-teacher.mp3";
+import audio01L3Sara from "./assets/audio/0-1-line3-sara.mp3";
+import audio01L3Lina from "./assets/audio/0-1-line3-lina.mp3";
+import audio01L4Teacher from "./assets/audio/0-1-line4-teacher.mp3";
+import audio01L5Hugo from "./assets/audio/0-1-line5-hugo.mp3";
+import audio01L5Nima from "./assets/audio/0-1-line5-nima.mp3";
+import audio01L6Teacher from "./assets/audio/0-1-line6-teacher.mp3";
+import audio01L7Sara from "./assets/audio/0-1-line7-sara.mp3";
+import audio01L7Lina from "./assets/audio/0-1-line7-lina.mp3";
+import audio01L8Teacher from "./assets/audio/0-1-line8-teacher.mp3";
 import {
   UNITS, UNIT1,
   type Lesson, type Vocab, type Exercise, type Media, type FrFa, type Unit, type UnitContent,
@@ -12,9 +26,9 @@ import { UNIT4, UNIT5, UNIT6 } from "./units-b";
 import { UNIT7, UNIT8 } from "./units-c";
 import { UNIT9, UNIT10 } from "./units-d";
 import {
-  TERRITORIES, LESSON_MAP_POINT, UNIT0_GRAMMAR, IRREGULAR, PRONOUNS, SPELLING_CHANGES,
-  findMapPoint, regularForms,
-  type GExercise, type SegRole, type Segment, type VerbForm,
+  TERRITORIES, LESSON_MAP_POINT, IRREGULAR, PRONOUNS, SPELLING_CHANGES,
+  findMapPoint, regularForms, upgradedPoints,
+  type GExercise, type SegRole, type Segment, type VerbForm, type UpgradedGrammar,
 } from "./grammar-data";
 
 /* ---------------- course registry ---------------- */
@@ -37,7 +51,6 @@ type Learner = {
 };
 const EMPTY: Learner = { done: [], strength: {}, projet: {}, unitBilan: {} };
 
-const faNum = (n: number) => n.toLocaleString("fa-IR");
 
 /* traveller identity + mood, shared so exercise feedback can move the character */
 type CharId = "sara" | "lina" | "nima" | "hugo";
@@ -78,8 +91,34 @@ function speakSeq(lines: string[], slow: boolean, onLine: (i: number) => void, o
   };
   next();
 }
+let currentAudio: HTMLAudioElement | null = null;
 function stopSpeech() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+}
+/* Lesson 0.1 dialogue sample: pre-generated neural MP3s, one fixed voice per
+   character (Sara/Lina/Nima/Hugo + Mme Leroy). Browser TTS is only a fallback. */
+function dialogueAudio01(lineIndex: number, character: CharId): string | undefined {
+  switch (lineIndex) {
+    case 0: return audio01L1Teacher;
+    case 1: return audio01L2Teacher;
+    case 2: return character === "lina" ? audio01L3Lina : audio01L3Sara;
+    case 3: return audio01L4Teacher;
+    case 4: return character === "nima" ? audio01L5Nima : audio01L5Hugo;
+    case 5: return audio01L6Teacher;
+    case 6: return character === "lina" ? audio01L7Lina : audio01L7Sara;
+    case 7: return audio01L8Teacher;
+    default: return undefined;
+  }
+}
+function playMp3(src: string, slow: boolean, onDone: (() => void) | undefined, onFail: () => void) {
+  stopSpeech();
+  const audio = new Audio(src);
+  currentAudio = audio;
+  audio.playbackRate = slow ? 0.75 : 1;
+  audio.onended = () => { if (currentAudio === audio) currentAudio = null; onDone?.(); };
+  audio.onerror = () => { if (currentAudio === audio) currentAudio = null; onFail(); };
+  audio.play().catch(() => { if (currentAudio === audio) currentAudio = null; onFail(); });
 }
 
 /* ---------------- icons (original pictograms) ---------------- */
@@ -90,7 +129,7 @@ const PATHS: Record<string, string> = {
   stop: "M6 6h12v12H6z",
   check: "M4 12.5 9.5 18 20 6.5",
   x: "M6 6l12 12M18 6L6 18",
-  back: "M9 6l6 6-6 6",
+  back: "M15 6l-6 6 6 6",
   next: "M15 6l-6 6 6 6",
   moon: "M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z",
   sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M4.5 4.5l1.5 1.5 M18 18l1.5 1.5 M19.5 4.5 18 6 M6 18l-1.5 1.5",
@@ -232,64 +271,265 @@ function Icon({ name, size = 20, strokeWidth = 1.9 }: { name: string; size?: num
 function GenderMark({ a }: { a?: "le" | "la" | "l'" }) {
   if (!a) return null;
   if (a === "le") return (
-    <span className="inline-flex items-center gap-1" aria-label="مذکر" title="مذکر — le">
-      <span className="inline-block h-3 w-3 rounded-[2px]" style={{ background: "#2E6E9E" }} aria-hidden="true" />
-      <span className="font-fr text-sm font-semibold" style={{ color: "#2E6E9E" }}>le</span>
+    <span className="inline-flex items-center gap-1" aria-label="le, masculin" title="le — masculin" data-fa="مذکر">
+      <span className="inline-block h-3 w-3 rounded-[2px]" style={{ background: "var(--gender-le)" }} aria-hidden="true" />
+      <span className="font-fr text-sm font-semibold" style={{ color: "var(--gender-le)" }}>le</span>
     </span>
   );
   if (a === "la") return (
-    <span className="inline-flex items-center gap-1" aria-label="مؤنث" title="مؤنث — la">
-      <span className="inline-block h-3 w-3 rounded-full" style={{ background: "#D9482B" }} aria-hidden="true" />
-      <span className="font-fr text-sm font-semibold" style={{ color: "#D9482B" }}>la</span>
+    <span className="inline-flex items-center gap-1" aria-label="la, féminin" title="la — féminin" data-fa="مؤنث">
+      <span className="inline-block h-3 w-3 rounded-full" style={{ background: "var(--gender-la)" }} aria-hidden="true" />
+      <span className="font-fr text-sm font-semibold" style={{ color: "var(--gender-la)" }}>la</span>
     </span>
   );
   return (
-    <span className="inline-flex items-center gap-1" aria-label="قبل از حرف صدادار" title="l' — قبل از حرف صدادار">
-      <span className="inline-block h-3 w-3 rotate-45" style={{ background: "#7A5EA8" }} aria-hidden="true" />
-      <span className="font-fr text-sm font-semibold" style={{ color: "#7A5EA8" }}>l'</span>
+    <span className="inline-flex items-center gap-1" aria-label="l', avant une voyelle" title="l' — avant une voyelle" data-fa="قبل از حرف صدادار">
+      <span className="inline-block h-3 w-3 rotate-45" style={{ background: "var(--gender-l)" }} aria-hidden="true" />
+      <span className="font-fr text-sm font-semibold" style={{ color: "var(--gender-l)" }}>l'</span>
     </span>
   );
 }
 
-/* ---------------- hold-to-translate ---------------- */
+/* ---------------- hold-to-translate ----------------
+   French is the only visible language. Persian appears only while the
+   learner holds (press ~350ms, hover on desktop, or focus + hold Enter /
+   Space). Holding a button shows its Persian and must NOT trigger it: the
+   click after a hold is suppressed; a normal tap/click still works.
+   Elements carry their Persian in data-fa; common UI labels fall back to
+   the dictionary below. */
 
-const PinCtx = createContext(false);
+const UI_FA: Record<string, string> = {
+  "Continuer": "ادامه بده",
+  "Retour": "برگشت",
+  "Vérifier": "بررسی کن",
+  "Recommencer": "از اول",
+  "Écouter le dialogue": "گفت‌وگو را گوش کن",
+  "Arrêter": "توقف",
+  "Tout montrer": "همه را نشان بده",
+  "Lent": "آهسته",
+  "Normal": "سرعت عادی",
+  "Je sais": "بلدم",
+  "Pas encore": "هنوز نه",
+  "Encore un tour": "یک دور دیگر",
+  "Carte de grammaire": "نقشهٔ گرامر",
+  "Mode nuit": "حالت شب",
+  "Changer de voyageur": "تغییر مسافر",
+  "Retour au voyage": "برگشت به مسیر سفر",
+  "Menu": "منو",
+  "Fermer le menu": "بستن منو",
+  "On": "روشن",
+  "Off": "خاموش",
+  "S'entraîner plus": "تمرین بیشتر",
+  "Voix lente": "صدای آهسته",
+  "Recommencer la leçon": "شروع دوبارهٔ درس",
+  "Cette leçon sur la carte": "جای این درس روی نقشهٔ گرامر",
+  "Voir sur la carte": "روی نقشه ببین",
+  "La bonne réponse": "پاسخ درست",
+  "Je l'ai dit": "گفتم",
+  "Écoute et choisis": "گوش کن و انتخاب کن",
+  "Répète à voix haute": "با صدای بلند تکرار کن",
+  "Voir le texte": "دیدن متن",
+  "Cacher le texte": "پنهان‌کردن متن",
+  "Voir le modèle": "دیدن پاسخ نمونه",
+  "Cacher le modèle": "پنهان‌کردن نمونه",
+  "Écris d'abord, puis regarde le modèle": "اول خودت بنویس، بعد نمونه را ببین",
+  "Ouvrir la source": "بازکردن در منبع رسمی",
+  "Les cartes": "فلش‌کارت‌ها",
+  "Pratiquer les cartes": "تمرین فلش‌کارت",
+  "Je l'ai fait": "انجامش دادم",
+  "Projet fait": "پروژه انجام شده است",
+  "Enregistrer le résultat": "ثبت نتیجه",
+  "Leçon terminée": "درس تمام شده است",
+  "J'ai fini la leçon": "درس را تمام کردم",
+  "Tamponner la carte postale": "مهر کارت‌پستال را بزن",
+  "Réponds d'abord aux trois questions": "اول به هر سه سؤال جواب بده",
+  "Exercice suivant": "تمرین بعدی",
+  "Retour à la leçon": "برگشت به درس",
+  "Prendre la carte postale": "گرفتن کارت‌پستال",
+  "Fin du voyage A1 — retour au chemin": "پایان سفر A1 — برگشت به مسیر",
+  "Choisis": "انتخاب کن",
+  "Associe": "جفت کن",
+  "Complète": "کامل کن",
+  "Remets en ordre": "مرتب کن",
+  "Transforme": "تبدیل کن",
+  "Écoute et écris": "گوش کن و بنویس",
+  "À toi d'écrire": "نوبت توست بنویسی",
+  "Touche la lettre muette": "حرف ساکت را بزن",
+  "Bravo !": "آفرین!",
+  "Bravo, c'est correct !": "آفرین، درست است!",
+  "Pas encore.": "هنوز نه.",
+  "Presque ! Vérifie l'accent.": "نزدیک شدی! نشانهٔ روی حرف را چک کن.",
+  "Appuie longtemps pour voir le persan.": "برای دیدن معنی فارسی، نگه دار.",
+  "Le voyage": "مسیر سفر",
+  "Tous les groupes": "همهٔ گروه‌ها",
+  "Tous les mots": "همهٔ واژه‌ها",
+  "Déjà su": "قبلاً بلد بودی",
+};
 
-function Fr({ fr, fa, className = "", block = false }: { fr: string; fa: string; className?: string; block?: boolean }) {
-  const pin = useContext(PinCtx);
-  const [show, setShow] = useState(false);
-  const timer = useRef<number | null>(null);
-  const clear = () => { if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } };
-  const press = (delay: number) => { clear(); timer.current = window.setTimeout(() => setShow(true), delay); };
-  const release = () => { clear(); setShow(false); };
-  useEffect(() => clear, []);
-
-  if (pin) {
-    return (
-      <span dir="ltr" className={`${block ? "block" : "inline-block"} text-left ${className}`}>
-        <span className="font-fr">{fr}</span>
-        <span dir="rtl" className="block text-right text-[0.82em] font-bold leading-snug" style={{ color: "var(--coral)" }}>{fa}</span>
-      </span>
-    );
+function holdFaFor(el: Element | null): { fa: string; anchor: Element } | null {
+  if (!el) return null;
+  const tagged = el.closest("[data-fa]");
+  if (tagged) return { fa: tagged.getAttribute("data-fa") ?? "", anchor: tagged };
+  const interactive = el.closest("button, a, summary, [role='button'], h1, h2, h3, h4");
+  if (!interactive) return null;
+  const label = (interactive.getAttribute("aria-label") ?? "").trim();
+  if (label && UI_FA[label]) return { fa: UI_FA[label], anchor: interactive };
+  const text = (interactive.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (UI_FA[text]) return { fa: UI_FA[text], anchor: interactive };
+  for (const [fr, fa] of Object.entries(UI_FA)) {
+    if (text.startsWith(fr)) return { fa, anchor: interactive };
   }
+  if (interactive.matches("button, a, summary, [role='button']")) {
+    return { fa: "برای دیدن معنی فارسی، نگه دار.", anchor: interactive };
+  }
+  return null;
+}
+
+function HoldLayer() {
+  const [tip, setTip] = useState<{ fa: string; x: number; y: number } | null>(null);
+  const timer = useRef<number | null>(null);
+  const held = useRef(false);
+  const pressTarget = useRef<Element | null>(null);
+  const hoverTarget = useRef<Element | null>(null);
+  const startXY = useRef<{ x: number; y: number } | null>(null);
+  const keyHeld = useRef(false);
+
+  useEffect(() => {
+    const clearTimer = () => { if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } };
+    const show = (fa: string, anchor: Element) => {
+      const r = anchor.getBoundingClientRect();
+      setTip({
+        fa,
+        x: Math.min(Math.max(r.left + r.width / 2, 96), window.innerWidth - 96),
+        y: Math.max(r.top - 10, 12),
+      });
+    };
+    const hide = () => setTip(null);
+
+    const onPointerDown = (e: PointerEvent) => {
+      const found = holdFaFor(e.target as Element);
+      if (!found || !found.fa) return;
+      pressTarget.current = found.anchor;
+      startXY.current = { x: e.clientX, y: e.clientY };
+      held.current = false;
+      clearTimer();
+      timer.current = window.setTimeout(() => { held.current = true; show(found.fa, found.anchor); }, 350);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!startXY.current) return;
+      if (Math.abs(e.clientX - startXY.current.x) + Math.abs(e.clientY - startXY.current.y) > 14) {
+        clearTimer(); hide(); startXY.current = null;
+      }
+    };
+    const onPointerUp = () => {
+      clearTimer(); hide(); startXY.current = null;
+      if (held.current) window.setTimeout(() => { held.current = false; }, 450);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (held.current) {
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        held.current = false; hide();
+      }
+    };
+    const onContextMenu = (e: Event) => {
+      if (holdFaFor(e.target as Element)) e.preventDefault();
+    };
+    const onMouseOver = (e: MouseEvent) => {
+      if (!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) return;
+      if (e.buttons !== 0) return;
+      const found = holdFaFor(e.target as Element);
+      if (!found || found.anchor === hoverTarget.current) return;
+      hoverTarget.current = found.anchor;
+      clearTimer();
+      timer.current = window.setTimeout(() => { if (!held.current) show(found.fa, found.anchor); }, 550);
+    };
+    const onMouseOut = (e: MouseEvent) => {
+      if (hoverTarget.current && !hoverTarget.current.contains(e.relatedTarget as Node)) {
+        hoverTarget.current = null; clearTimer(); if (!held.current) hide();
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const target = e.target as Element;
+      if (target.closest("input, textarea, select")) return;
+      const found = holdFaFor(target);
+      if (!found) return;
+      e.preventDefault();
+      if (e.repeat || keyHeld.current) return;
+      keyHeld.current = true;
+      pressTarget.current = found.anchor;
+      held.current = false;
+      clearTimer();
+      timer.current = window.setTimeout(() => { held.current = true; show(found.fa, found.anchor); }, 350);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if ((e.key !== "Enter" && e.key !== " ") || !keyHeld.current) return;
+      e.preventDefault();
+      keyHeld.current = false;
+      clearTimer(); hide();
+      if (held.current) { held.current = false; return; }
+      const clickable = (e.target as Element).closest("button, a, summary, [role='button']") as HTMLElement | null;
+      clickable?.click();
+    };
+    const onScroll = () => hide();
+
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointermove", onPointerMove, true);
+    document.addEventListener("pointerup", onPointerUp, true);
+    document.addEventListener("pointercancel", onPointerUp, true);
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("contextmenu", onContextMenu, true);
+    document.addEventListener("mouseover", onMouseOver, true);
+    document.addEventListener("mouseout", onMouseOut, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("pointermove", onPointerMove, true);
+      document.removeEventListener("pointerup", onPointerUp, true);
+      document.removeEventListener("pointercancel", onPointerUp, true);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("contextmenu", onContextMenu, true);
+      document.removeEventListener("mouseover", onMouseOver, true);
+      document.removeEventListener("mouseout", onMouseOut, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("scroll", onScroll, true);
+      clearTimer();
+    };
+  }, []);
+
+  if (!tip) return null;
   return (
-    <span
-      dir="ltr"
-      role="button"
-      tabIndex={0}
-      aria-label={`${fr} — برای دیدن معنی فارسی نگه دار`}
-      className={`holdable font-fr text-left ${block ? "block" : ""} ${className}`}
-      onPointerDown={(e) => press(e.pointerType === "mouse" ? 180 : 330)}
-      onPointerUp={release}
-      onPointerLeave={release}
-      onPointerCancel={release}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShow(true); } }}
-      onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") setShow(false); }}
-      onBlur={release}
-    >
+    <span dir="rtl" role="tooltip" className="hold-tip hold-tip-fixed"
+      style={{ left: tip.x, top: tip.y }}>
+      {tip.fa}
+    </span>
+  );
+}
+
+/* French text with Persian on hold. */
+function H({ fa, children, className = "", block = false }: {
+  fa: string; children: ReactNode; className?: string; block?: boolean;
+}) {
+  return (
+    <span data-fa={fa} tabIndex={0}
+      className={`${block ? "block" : "inline-block"} ${className}`}>
+      {children}
+    </span>
+  );
+}
+
+/* Wrapper giving a button/heading its own Persian on hold. */
+function Fr({ fr, fa, className = "", block = false, tabbable = true }: {
+  fr: string; fa: string; className?: string; block?: boolean; tabbable?: boolean;
+}) {
+  return (
+    <span dir="ltr" data-fa={fa} tabIndex={tabbable ? 0 : undefined}
+      aria-label={`${fr} — appuie longtemps pour le persan`}
+      className={`holdable font-fr text-left ${block ? "block" : ""} ${className}`}>
       {fr}
-      {show && <span dir="rtl" role="tooltip" className="hold-tip">{fa}</span>}
     </span>
   );
 }
@@ -298,29 +538,43 @@ function FrFaText({ t, className = "", block = false }: { t: FrFa; className?: s
   return <Fr fr={t.fr} fa={t.fa} className={className} block={block} />;
 }
 
-function AudioBtn({ text, slow = false, label, small = false }: { text: string; slow?: boolean; label?: string; small?: boolean }) {
+function AudioBtn({ text, slow = false, label, small = false, onPlay }: {
+  text: string; slow?: boolean; label?: string; small?: boolean; onPlay?: (done: () => void) => void;
+}) {
   return (
-    <button type="button" aria-label={label ?? `پخش صدای ${text}`} onClick={() => speak(text, slow)}
+    <button type="button" data-fa={`پخش صدا: ${text}`}
+      aria-label={label ?? `Écoute : ${text}`}
+      onClick={(e) => { e.stopPropagation(); if (onPlay) onPlay(() => {}); else speak(text, slow); }}
       className={`grid shrink-0 place-items-center rounded-full text-white ${small ? "h-9 w-9" : "h-11 w-11"}`}
-      style={{ background: slow ? "var(--dim)" : "var(--teal)" }}>
+      style={{ background: slow ? "var(--dim)" : "var(--teal-bg)" }}>
       <Icon name="volume" size={small ? 17 : 20} />
     </button>
   );
 }
 
-/* ---------------- lesson sections ---------------- */
+/* Legacy feedback whose explanation exists only in Persian: short French
+   verdict visible, the Persian explanation on hold. */
+function WhyFeedback({ ok, whyFa, correctFr }: { ok: boolean; whyFa: string; correctFr?: string }) {
+  const moodCtx = useContext(MoodCtx);
+  useEffect(() => { moodCtx?.report(ok ? "happy" : "oops"); }, [moodCtx, ok]);
+  return (
+    <div role="status" className="mt-3 rounded-xl px-3 py-2"
+      style={{ background: ok ? "var(--ok-bg)" : "var(--bad-bg)", color: ok ? "var(--ok-fg)" : "var(--bad-fg)" }}>
+      <H fa={whyFa} block className="font-fr text-left text-[16px] font-bold">
+        {ok ? "Bravo, c'est correct !" : correctFr ? `Pas encore. La bonne réponse : ${correctFr}` : "Pas encore. Regarde bien."}
+      </H>
+    </div>
+  );
+}
 
 function Section({ id, kicker, title, fa, children, tint }: {
   id: string; kicker: string; title: string; fa: string; children: ReactNode; tint?: string;
 }) {
   return (
-    <section id={id} aria-label={fa} className="scroll-mt-36 rounded-2xl border p-4 sm:p-6"
-      style={{ borderColor: "var(--border)", background: tint ?? "var(--surface)" }}>
+    <section id={id} aria-label={title} data-fa={fa} className="scroll-mt-36 rounded-2xl border p-4 sm:p-6"
+      style={{ borderColor: "var(--border)", background: tint ?? "var(--surface)", color: "var(--ink)" }}>
       <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: "var(--coral)" }}>{kicker}</p>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-        <h3 dir="ltr" className="font-display text-left text-2xl font-bold sm:text-3xl">{title}</h3>
-        <span className="text-sm font-bold" style={{ color: "var(--dim)" }}>{fa}</span>
-      </div>
+      <h3 dir="ltr" className="font-display mt-1 text-left text-2xl font-bold sm:text-3xl">{title}</h3>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -347,17 +601,19 @@ function DialogueBlock({ lesson }: { lesson: Lesson }) {
   return (
     <div>
       <FrFaText t={lesson.scene} block className="text-[17px] italic leading-relaxed" />
-      <div className="mt-4 flex flex-wrap items-center gap-2" dir="rtl">
-        <button type="button" onClick={playAll} aria-label={playing ? "توقف پخش گفت‌وگو" : "پخش کامل گفت‌وگو"}
-          className="flex items-center gap-2 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--coral)" }}>
-          <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "توقف" : "پخش کل گفت‌وگو"}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={playAll} aria-label={playing ? "Arrêter" : "Écouter le dialogue"} data-fa={playing ? "توقف" : "پخش کل گفت‌وگو"}
+          className="flex items-center gap-2 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--coral-bg)" }}>
+          <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "Arrêter" : "Écouter le dialogue"}
         </button>
-        <button type="button" onClick={() => setSlow((s) => !s)} aria-pressed={slow}
+        <button type="button" onClick={() => setSlow((s) => !s)} aria-pressed={slow} data-fa="صدای آهسته"
           className="rounded-full border-2 px-4 py-2 font-bold"
-          style={{ borderColor: slow ? "var(--teal)" : "var(--border)", color: slow ? "var(--teal)" : "var(--dim)" }}>
-          سرعت آهسته {slow ? "روشن" : "خاموش"}
+          style={{ borderColor: slow ? "var(--ok-border)" : "var(--border)", color: slow ? "var(--teal)" : "var(--dim)", background: "var(--surface)" }}>
+          Lent : {slow ? "On" : "Off"}
         </button>
-        <span className="text-sm font-bold" style={{ color: "var(--dim)" }}>روی هر جمله نگه دار تا معنی فارسی‌اش بالای آن بیاید.</span>
+        <H fa="روی هر جمله نگه دار تا معنی فارسی‌اش بالای آن بیاید." className="text-sm font-bold">
+          <span style={{ color: "var(--dim)" }}>Appuie longtemps pour voir le persan.</span>
+        </H>
       </div>
       <ol className="mt-5 space-y-2.5" dir="ltr">
         {lesson.dialogue.map((line, i) => {
@@ -374,7 +630,7 @@ function DialogueBlock({ lesson }: { lesson: Lesson }) {
                 <p className="font-code text-[11px] font-bold uppercase tracking-widest" style={{ color }}>{line.who}</p>
                 <div className="mt-0.5 flex items-start gap-2">
                   <Fr fr={line.fr} fa={line.fa} className="text-[19px] font-medium leading-snug" />
-                  <AudioBtn text={line.fr} slow={slow} small label={`پخش جملهٔ ${faNum(i + 1)}`} />
+                  <AudioBtn text={line.fr} slow={slow} small label={`Écoute la phrase ${i + 1}`} />
                 </div>
               </div>
             </li>
@@ -385,30 +641,58 @@ function DialogueBlock({ lesson }: { lesson: Lesson }) {
   );
 }
 
-function VocabGrid({ vocab }: { vocab: Vocab[] }) {
+function VocabCard({ item, character = "sara", tall = false }: { item: Vocab; character?: CharId; tall?: boolean }) {
+  const [flipped, setFlipped] = useState(false);
+  return (
+    <div className="flip-scene" style={{ height: tall ? 262 : 218 }} data-fa={item.fa}>
+      <div className={`flip-inner h-full ${flipped ? "flipped" : ""}`}>
+        <div role="button" tabIndex={0} aria-label={`${item.w} — touche pour retourner la carte`}
+          onClick={() => setFlipped(true)}
+          className="flip-face flex w-full cursor-pointer flex-col items-center rounded-[24px] border-[3px] bg-white p-3"
+          style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+          <span className="block h-[104px] w-full"><WordArt word={item.w} color={item.c} /></span>
+          <p className="font-fr mt-2 text-center text-[19px] font-semibold leading-tight">
+            <GenderMark a={item.a} /> {item.a ? item.w.replace(/^(le |la |l')/, "") : item.w}
+          </p>
+          <span className="mt-auto pb-1">
+            <AudioBtn text={item.w.replace(" / ", ", ")} small label={`Écoute : ${item.w}`} />
+          </span>
+        </div>
+        <div role="button" tabIndex={0} aria-label={`${item.w} — touche pour retourner la carte`}
+          onClick={() => setFlipped(false)}
+          className="flip-face flip-back flex w-full cursor-pointer flex-col items-center justify-center rounded-[24px] border-[3px] p-3 text-center"
+          style={{ borderColor: "var(--sel-border)", background: "var(--sel-bg)", color: "var(--sel-fg)" }}>
+          <p className="font-fr text-xl font-bold">
+            <GenderMark a={item.a} /> {item.a ? item.w.replace(/^(le |la |l')/, "") : item.w}
+          </p>
+          <Fr fr={adaptName(item.ex, character)} fa={adaptName(item.exFa, character)} tabbable={false}
+            className="mt-2 text-[16px] leading-snug" />
+          <span className="mt-3">
+            <AudioBtn text={adaptName(item.ex, character)} small label={`Écoute la phrase : ${item.w}`} />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function VocabGrid({ vocab, character = "sara" }: { vocab: Vocab[]; character?: CharId }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" dir="ltr">
       {vocab.map((item) => (
-        <li key={item.w} className="flex flex-col rounded-2xl border p-3" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-          <span className="block h-[92px] w-full"><WordArt word={item.w} color={item.c} /></span>
-          <div className="mt-2.5 flex items-start justify-between gap-1">
-            <p className="font-fr text-left text-[19px] font-semibold leading-tight">
-              <GenderMark a={item.a} /> {item.a ? item.w.replace(/^(le |la |l')/, "") : item.w}
-            </p>
-            <AudioBtn text={item.w.replace(" / ", ", ")} small label={`پخش صدای ${item.w}`} />
-          </div>
-          <Fr fr={item.ex} fa={item.exFa} className="mt-1 text-[15px] leading-snug" />
-        </li>
+        <li key={item.w}><VocabCard item={item} character={character} /></li>
       ))}
     </ul>
   );
 }
 
-/* flashcards with spaced review: weak words first, weak return in-session */
-function Flashcards({ items, strength, onRate, titleFa, character = "sara" }: {
+/* flashcards with spaced review: weak words first, weak return in-session.
+   Tap the card to flip it, tap again to flip it back. */
+function Flashcards({ items, strength, onRate, title, titleFa, character = "sara" }: {
   items: { id: string; v: Vocab }[];
   strength: Record<string, number>;
   onRate: (id: string, known: boolean) => void;
+  title: string;
   titleFa: string;
   bigArt?: boolean;
   character?: CharId;
@@ -440,67 +724,72 @@ function Flashcards({ items, strength, onRate, titleFa, character = "sara" }: {
 
   if (!current) {
     return (
-      <div className="rounded-2xl border-2 border-dashed p-6 text-center" style={{ borderColor: "var(--teal)" }} role="status">
+      <div className="rounded-2xl border-2 border-dashed p-6 text-center" style={{ borderColor: "var(--ok-border)", color: "var(--ink)" }} role="status">
         <p dir="ltr" className="font-display text-2xl font-bold">Bravo !</p>
-        <p className="mt-1 font-bold">هر {faNum(total)} کارت این دور را بلد بودی. کلمه‌های ضعیف‌تر دفعهٔ بعد اول می‌آیند.</p>
-        <button type="button" onClick={restart} className="mt-4 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal)" }}>
-          یک دور دیگر
+        <H fa={`هر ${total} کارت این دور را بلد بودی. کلمه‌های ضعیف‌تر دفعهٔ بعد اول می‌آیند.`} block className="mt-1 font-bold">
+          Tu sais les {total} cartes. Les mots difficiles reviennent d'abord la prochaine fois.
+        </H>
+        <button type="button" onClick={restart} data-fa="یک دور دیگر"
+          className="mt-4 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>
+          Encore un tour
         </button>
       </div>
     );
   }
   const knownBefore = (strength[currentId ?? ""] ?? 0) > 0;
   return (
-    <div>
+    <div style={{ color: "var(--ink)" }}>
       <div className="flex items-center justify-between gap-3">
-        <p className="font-bold">{titleFa}</p>
+        <H fa={titleFa} className="font-bold">{title}</H>
         <p className="font-code text-sm font-bold" style={{ color: "var(--dim)" }} dir="ltr">{doneCount} / {total}</p>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full" style={{ background: "var(--border)" }} role="progressbar"
-        aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={total} aria-label="پیشرفت فلش‌کارت‌ها">
-        <div className="h-full rounded-full transition-all" style={{ width: `${(doneCount / Math.max(1, total)) * 100}%`, background: "var(--teal)" }} />
+      <div className="mt-2 h-2 overflow-hidden rounded-full" style={{ background: "var(--line)" }} role="progressbar"
+        aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={total} aria-label="Progression des cartes">
+        <div className="h-full rounded-full transition-all" style={{ width: `${(doneCount / Math.max(1, total)) * 100}%`, background: "var(--teal-bg)" }} />
       </div>
-      <div className="flip-scene mx-auto mt-4 max-w-md" style={{ height: 250 }}>
+      <div className="flip-scene mx-auto mt-4 max-w-md" style={{ height: 250 }} data-fa={current.fa}>
         <div className={`flip-inner h-full ${flipped ? "flipped" : ""}`}>
-          <button type="button" onClick={() => setFlipped(true)} aria-label={`فلش‌کارت ${current.w}، برای دیدن معنی بزن`}
-            className="flip-face flex w-full flex-col items-center justify-center gap-3 rounded-3xl border-2 p-5"
-            style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
+          <div role="button" tabIndex={0} aria-label={`${current.w} — touche pour retourner la carte`}
+            onClick={() => setFlipped(true)}
+            className="flip-face flex w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 p-5"
+            style={{ borderColor: "var(--border)", background: "var(--bg)", color: "var(--ink)" }}>
             <span className="block h-[118px] w-full max-w-[240px]"><WordArt word={current.w} color={current.c} /></span>
             <span dir="ltr" className="font-fr text-center text-3xl font-semibold">
               <GenderMark a={current.a} /> {current.a ? current.w.replace(/^(le |la |l')/, "") : current.w}
             </span>
-            {knownBefore && <span className="rounded-full px-3 py-0.5 text-xs font-bold text-white" style={{ background: "var(--teal)" }}>قبلاً بلد بودی</span>}
-            <span className="text-sm font-bold" style={{ color: "var(--dim)" }}>برای دیدن معنی بزن</span>
-          </button>
-          <div className="flip-face flip-back flex w-full flex-col items-center justify-center gap-2.5 rounded-3xl border-2 p-5 text-center"
-            style={{ borderColor: "var(--teal)", background: "var(--sage)" }}>
-            <p className="text-3xl font-extrabold">{current.fa}</p>
+            {knownBefore && (
+              <span data-fa="قبلاً بلد بودی" className="rounded-full px-3 py-0.5 text-xs font-bold"
+                style={{ background: "var(--ok-bg)", color: "var(--ok-fg)" }}>Déjà su</span>
+            )}
+          </div>
+          <div role="button" tabIndex={0} aria-label={`${current.w} — touche pour retourner la carte`}
+            onClick={() => setFlipped(false)}
+            className="flip-face flip-back flex w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-3xl border-2 p-5 text-center"
+            style={{ borderColor: "var(--ok-border)", background: "var(--ok-bg)", color: "var(--ok-fg)" }}>
+            <p dir="ltr" className="font-fr text-3xl font-bold">
+              <GenderMark a={current.a} /> {current.a ? current.w.replace(/^(le |la |l')/, "") : current.w}
+            </p>
             <div dir="ltr" className="flex items-center gap-2">
-              <Fr fr={adaptName(current.ex, character)} fa={adaptName(current.exFa, character)} className="text-lg" />
-              <AudioBtn text={adaptName(current.ex, character)} small label="پخش جملهٔ نمونه" />
+              <Fr fr={adaptName(current.ex, character)} fa={adaptName(current.exFa, character)} tabbable={false} className="text-lg" />
+              <AudioBtn text={adaptName(current.ex, character)} small label="Écoute la phrase" />
             </div>
           </div>
         </div>
       </div>
       <div className="mx-auto mt-4 flex max-w-md items-center justify-center gap-3">
-        <AudioBtn text={current.w.replace(" / ", ", ")} label={`پخش صدای ${current.w}`} />
-        {flipped ? (
+        <AudioBtn text={current.w.replace(" / ", ", ")} label={`Écoute : ${current.w}`} />
+        {flipped && (
           <>
-            <button type="button" onClick={() => rate(false)}
+            <button type="button" onClick={() => rate(false)} data-fa="هنوز نه"
               className="flex items-center gap-1.5 rounded-full border-2 px-5 py-2.5 font-extrabold"
-              style={{ borderColor: "var(--coral)", color: "var(--coral)" }}>
-              <Icon name="x" size={17} /> هنوز نه
+              style={{ borderColor: "var(--bad-border)", color: "var(--bad-fg)", background: "var(--bad-bg)" }}>
+              <Icon name="x" size={17} /> Pas encore
             </button>
-            <button type="button" onClick={() => rate(true)}
-              className="flex items-center gap-1.5 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal)" }}>
-              <Icon name="check" size={17} /> بلدم
+            <button type="button" onClick={() => rate(true)} data-fa="بلدم"
+              className="flex items-center gap-1.5 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>
+              <Icon name="check" size={17} /> Je sais
             </button>
           </>
-        ) : (
-          <button type="button" onClick={() => setFlipped(true)}
-            className="rounded-full px-6 py-2.5 font-extrabold text-white" style={{ background: "var(--ink)", color: "var(--bg)" }}>
-            نشانم بده
-          </button>
         )}
       </div>
     </div>
@@ -514,7 +803,7 @@ function ChoiceExercise({ q, options, answer, why, onAnswered }: { q: FrFa; opti
   const [picked, setPicked] = useState<number | null>(null);
   return (
     <fieldset className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-      <legend className="sr-only">{q.fa}</legend>
+      <legend className="sr-only">{q.fr}</legend>
       <FrFaText t={q} block className="text-[17px] font-medium" />
       <div className="mt-3 grid gap-2" dir="ltr">
         {options.map((opt, i) => {
@@ -525,7 +814,8 @@ function ChoiceExercise({ q, options, answer, why, onAnswered }: { q: FrFa; opti
               className="font-fr rounded-xl border-2 px-4 py-2.5 text-left text-[17px] font-medium"
               style={{
                 borderColor: state === "right" ? "var(--teal)" : state === "wrong" ? "var(--coral)" : "var(--border)",
-                background: state === "right" ? "var(--sage)" : state === "wrong" ? "var(--rose)" : "var(--surface)",
+                background: state === "right" ? "var(--ok-bg)" : state === "wrong" ? "var(--bad-bg)" : "var(--surface)",
+                color: state === "right" ? "var(--ok-fg)" : state === "wrong" ? "var(--bad-fg)" : "var(--text)",
               }}>
               {opt}
               {state === "right" && <span className="float-right" style={{ color: "var(--teal)" }}><Icon name="check" size={19} /></span>}
@@ -534,11 +824,7 @@ function ChoiceExercise({ q, options, answer, why, onAnswered }: { q: FrFa; opti
           );
         })}
       </div>
-      {picked !== null && (
-        <p role="status" className="mt-3 font-bold" style={{ color: picked === answer ? "var(--teal)" : "var(--coral)" }}>
-          {picked === answer ? "درست است! " : "نه دقیقاً. "}{why}
-        </p>
-      )}
+      {picked !== null && <WhyFeedback ok={picked === answer} whyFa={why} />}
     </fieldset>
   );
 }
@@ -561,19 +847,15 @@ function FillExercise({ ex }: { ex: Extract<Exercise, { kind: "fill" }> }) {
         <span>{ex.before}</span>
         <input value={value} onChange={(e) => { setValue(e.target.value); setState(null); }}
           onKeyDown={(e) => { if (e.key === "Enter") check(); }}
-          aria-label="جای خالی را پر کن" autoComplete="off" autoCapitalize="none"
+          aria-label="Complète le mot" data-fa="جای خالی را پر کن" autoComplete="off" autoCapitalize="none"
           className="w-36 rounded-lg border-2 px-3 py-1.5 text-center font-semibold"
           style={{ borderColor: state === true ? "var(--teal)" : state === false ? "var(--coral)" : "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
         <span>{ex.after}</span>
-        <button type="button" onClick={check} className="rounded-full px-4 py-1.5 text-base font-extrabold text-white" style={{ background: "var(--teal)" }}>
-          بررسی
+        <button type="button" onClick={check} data-fa="بررسی کن" className="rounded-full px-4 py-1.5 text-base font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>
+          Vérifier
         </button>
       </div>
-      {state !== null && (
-        <p role="status" className="mt-3 font-bold" style={{ color: state ? "var(--teal)" : "var(--coral)" }}>
-          {state ? "درست است! " : `نه؛ جواب درست «${ex.answer[0]}» است. `}{ex.why}
-        </p>
-      )}
+      {state !== null && <WhyFeedback ok={state} whyFa={ex.why} correctFr={state ? undefined : `« ${ex.answer[0]} »`} />}
     </div>
   );
 }
@@ -596,9 +878,9 @@ function BuildExercise({ ex }: { ex: Extract<Exercise, { kind: "build" }> }) {
   return (
     <div className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
-      <p className="mt-1 text-sm font-bold" style={{ color: "var(--dim)" }}>بلوک‌های رنگی را بکش یا بزن تا جمله ساخته شود؛ برای برگرداندن یک بلوک رویش بزن.</p>
+      <H fa="بلوک‌های رنگی را بکش یا بزن تا جمله ساخته شود؛ برای برگرداندن یک بلوک رویش بزن." block className="mt-1 text-sm font-bold"><span style={{ color: "var(--dim)" }}>Touche les blocs pour faire la phrase. Touche un bloc pour le remettre.</span></H>
       <div dir="ltr" className="mt-3 flex min-h-[58px] flex-wrap items-center gap-2 rounded-xl border-2 border-dashed px-3 py-2"
-        style={{ borderColor: "var(--border)" }} aria-label="جملهٔ ساخته‌شده"
+        style={{ borderColor: "var(--border)" }} aria-label="Ta phrase"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); const w = e.dataTransfer.getData("text/plain"); if (w && remaining.includes(w)) add(w); }}>
         {picked.length === 0 && <span style={{ color: "var(--dim)" }}>…</span>}
@@ -606,7 +888,7 @@ function BuildExercise({ ex }: { ex: Extract<Exercise, { kind: "build" }> }) {
           const st = BLOCK_STYLE(w);
           return (
             <button key={`${w}-${i}`} type="button" onClick={() => { setPicked((p) => p.filter((_, k) => k !== i)); setState(null); }}
-              aria-label={`برگرداندن کلمهٔ ${w}`}
+              aria-label={`Remettre le mot ${w}`} data-fa={`برگرداندن کلمهٔ ${w}`}
               className="block-snap font-fr rounded-xl px-3.5 py-2 text-[18px] font-bold shadow-sm"
               style={{ background: st.bg, color: st.fg }}>
               {w}
@@ -622,29 +904,25 @@ function BuildExercise({ ex }: { ex: Extract<Exercise, { kind: "build" }> }) {
             <button key={`${w}-${i}`} type="button" draggable
               onDragStart={(e) => e.dataTransfer.setData("text/plain", w)}
               onClick={() => add(w)}
-              aria-label={`افزودن کلمهٔ ${w}`}
-              className="font-fr cursor-grab rounded-xl border-[3px] bg-white px-3.5 py-2 text-[18px] font-bold active:cursor-grabbing"
-              style={{ borderColor: st.bg, color: st.fg }}>
+              aria-label={`Ajouter le mot ${w}`} data-fa={`افزودن کلمهٔ ${w}`}
+              className="font-fr cursor-grab rounded-xl border-[3px] px-3.5 py-2 text-[18px] font-bold active:cursor-grabbing"
+              style={{ borderColor: st.fg, background: st.bg, color: st.fg }}>
               {w}
             </button>
           );
         })}
       </div>
       <div className="mt-3 flex gap-2">
-        <button type="button" onClick={check} disabled={picked.length !== ex.words.length}
-          className="rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal)" }}>
-          بررسی
+        <button type="button" onClick={check} disabled={picked.length !== ex.words.length} data-fa="بررسی کن"
+          className="rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal-bg)" }}>
+          Vérifier
         </button>
-        <button type="button" onClick={() => { setPicked([]); setState(null); }}
-          className="rounded-full border-2 px-4 py-1.5 font-bold" style={{ borderColor: "var(--border)" }}>
-          از اول
+        <button type="button" onClick={() => { setPicked([]); setState(null); }} data-fa="از اول"
+          className="rounded-full border-2 px-4 py-1.5 font-bold" style={{ borderColor: "var(--border)", color: "var(--ink)", background: "var(--surface)" }}>
+          Recommencer
         </button>
       </div>
-      {state !== null && (
-        <p role="status" className="mt-3 font-bold" style={{ color: state ? "var(--teal)" : "var(--coral)" }}>
-          {state ? "درست است! " : `نه؛ جملهٔ درست: ${ex.answer} `}{ex.why}
-        </p>
-      )}
+      {state !== null && <WhyFeedback ok={state} whyFa={ex.why} correctFr={state ? undefined : ex.answer} />}
     </div>
   );
 }
@@ -710,7 +988,7 @@ function MarkedText({ fr, mark }: { fr: string; mark: string }) {
     <>
       {markedSegments(fr, mark).map((seg, i) =>
         seg.marked ? (
-          <mark key={i} className="rounded px-1 font-bold" style={{ background: "var(--mustard)", color: "#1D2731" }}>{seg.text}</mark>
+          <mark key={i} className="rounded px-1 font-bold" style={{ background: "#FFD54D", color: "#17172B" }}>{seg.text}</mark>
         ) : (
           <span key={i}>{seg.text}</span>
         ),
@@ -732,11 +1010,11 @@ function GrammarBlock({ lesson }: { lesson: Lesson }) {
               <p className="font-fr flex-1 text-left text-[19px]">
                 <MarkedText fr={e.fr} mark={e.mark} />
               </p>
-              <AudioBtn text={e.fr} small label={`پخش ${e.fr}`} />
+              <AudioBtn text={e.fr} small label={`Écoute : ${e.fr}`} />
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-sm font-bold" style={{ color: "var(--dim)" }}>این جمله‌ها از خود گفت‌وگو آمده‌اند؛ بخش زرد را نگاه کن.</p>
+        <H fa="این جمله‌ها از خود گفت‌وگو آمده‌اند؛ بخش زرد را نگاه کن." block className="mt-2 text-sm font-bold"><span style={{ color: "var(--dim)" }}>Ces phrases viennent du dialogue. Regarde la partie jaune.</span></H>
       </div>
 
       <div>
@@ -749,7 +1027,7 @@ function GrammarBlock({ lesson }: { lesson: Lesson }) {
         {!ruleOpen ? (
           <button type="button" onClick={() => setRuleOpen(true)} aria-expanded={false}
             className="mt-2 w-full rounded-2xl border-2 border-dashed p-4 font-extrabold" style={{ borderColor: "var(--mustard)" }}>
-            اول خودت حدس بزن، بعد قاعده را باز کن
+            <H fa="اول خودت حدس بزن، بعد قاعده را باز کن">Devine d'abord, puis ouvre la règle.</H>
           </button>
         ) : (
           <div className="mt-2 rounded-2xl p-4" style={{ background: "var(--sky)" }}>
@@ -758,7 +1036,7 @@ function GrammarBlock({ lesson }: { lesson: Lesson }) {
               <table className="font-fr w-full table-fixed text-left text-[15px]">
                 <thead>
                   <tr>{g.table.head.map((h) => (
-                    <th key={h} className="border-b-2 px-3 py-2 font-bold" style={{ borderColor: "var(--teal)" }}>{h}</th>
+                    <th key={h} className="border-b-2 px-3 py-2 font-bold" style={{ borderColor: "var(--ok-border)" }}>{h}</th>
                   ))}</tr>
                 </thead>
                 <tbody>
@@ -791,16 +1069,16 @@ function GrammarBlock({ lesson }: { lesson: Lesson }) {
 /* ---------------- upgraded grammar template + grammar map ---------------- */
 
 const SEG_STYLE: Record<SegRole, { bg: string; fg: string; labelFr: string; labelFa: string }> = {
-  subject: { bg: "var(--sky)", fg: "#2E6E9E", labelFr: "sujet", labelFa: "فاعل" },
-  stem: { bg: "var(--sage)", fg: "var(--teal-dark)", labelFr: "radical", labelFa: "ریشه" },
-  ending: { bg: "var(--rose)", fg: "var(--coral)", labelFr: "terminaison", labelFa: "پایان" },
+  subject: { bg: "var(--sel-bg)", fg: "var(--sel-fg)", labelFr: "sujet", labelFa: "فاعل" },
+  stem: { bg: "var(--ok-bg)", fg: "var(--ok-fg)", labelFr: "radical", labelFa: "ریشه" },
+  ending: { bg: "var(--bad-bg)", fg: "var(--bad-fg)", labelFr: "terminaison", labelFa: "پایان" },
   silent: { bg: "transparent", fg: "var(--dim)", labelFr: "muet ∅", labelFa: "ساکت ∅" },
-  complement: { bg: "var(--sand)", fg: "#8A6414", labelFr: "complément", labelFa: "متمم" },
-  article: { bg: "#EFE9F7", fg: "#7A5EA8", labelFr: "article", labelFa: "حرف تعریف" },
-  negation: { bg: "#FBE3D9", fg: "#C2410C", labelFr: "négation", labelFa: "نفی" },
-  question: { bg: "#FBF0D3", fg: "#8A6414", labelFr: "question", labelFa: "پرسش" },
+  complement: { bg: "var(--warn-bg)", fg: "var(--warn-fg)", labelFr: "complément", labelFa: "متمم" },
+  article: { bg: "var(--art-bg)", fg: "var(--art-fg)", labelFr: "article", labelFa: "حرف تعریف" },
+  negation: { bg: "var(--bad-bg)", fg: "var(--bad-fg)", labelFr: "négation", labelFa: "نفی" },
+  question: { bg: "var(--warn-bg)", fg: "var(--warn-fg)", labelFr: "question", labelFa: "پرسش" },
   word: { bg: "var(--surface)", fg: "var(--text)", labelFr: "mot", labelFa: "کلمه" },
-  accent: { bg: "#FBE3D9", fg: "var(--coral)", labelFr: "accent / son", labelFa: "نشانه / صدا" },
+  accent: { bg: "var(--bad-bg)", fg: "var(--bad-fg)", labelFr: "accent / son", labelFa: "نشانه / صدا" },
 };
 
 function SegmentChips({ segments }: { segments: Segment[] }) {
@@ -822,7 +1100,7 @@ function SegmentChips({ segments }: { segments: Segment[] }) {
         {roles.map((r) => (
           <span key={r} className="flex items-center gap-1">
             <span className="inline-block h-2.5 w-2.5 rounded-[3px] border" style={{ background: SEG_STYLE[r].bg, borderColor: SEG_STYLE[r].fg }} aria-hidden="true" />
-            <span className="font-fr">{SEG_STYLE[r].labelFr}</span> · {SEG_STYLE[r].labelFa}
+            <span className="font-fr" data-fa={SEG_STYLE[r].labelFa}>{SEG_STYLE[r].labelFr}</span>
           </span>
         ))}
       </p>
@@ -833,7 +1111,7 @@ function SegmentChips({ segments }: { segments: Segment[] }) {
 function VerbFormView({ f, audio = true }: { f: VerbForm; audio?: boolean }) {
   return (
     <span dir="ltr" className="font-fr inline-flex items-center gap-2 text-left text-[18px]">
-      <span className="font-medium" style={{ color: "#2E6E9E" }}>{f.full.startsWith("j'") ? "j'" : f.pronoun.split(" ")[0]}</span>
+      <span className="font-medium" style={{ color: "var(--gender-le)" }}>{f.full.startsWith("j'") ? "j'" : f.pronoun.split(" ")[0]}</span>
       <span>
         <span className="font-bold" style={{ color: "var(--teal-dark)" }}>{f.stem}</span>
         {f.ending && (
@@ -842,40 +1120,17 @@ function VerbFormView({ f, audio = true }: { f: VerbForm; audio?: boolean }) {
           </span>
         )}
       </span>
-      {audio && <AudioBtn text={f.full} small label={`پخش ${f.full}`} />}
+      {audio && <AudioBtn text={f.full} small label={`Écoute : ${f.full}`} />}
     </span>
   );
 }
 
 function HoldSentence({ fr, fa, mark }: { fr: string; fa: string; mark: string }) {
-  const pin = useContext(PinCtx);
-  const [show, setShow] = useState(false);
-  const timer = useRef<number | null>(null);
-  const clear = () => { if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } };
-  const press = (delay: number) => { clear(); timer.current = window.setTimeout(() => setShow(true), delay); };
-  const release = () => { clear(); setShow(false); };
-  useEffect(() => clear, []);
-  const body = <MarkedText fr={fr} mark={mark} />;
-  if (pin) {
-    return (
-      <span dir="ltr" className="block text-left">
-        <span className="font-fr">{body}</span>
-        <span dir="rtl" className="block text-right text-[0.85em] font-bold" style={{ color: "var(--coral)" }}>{fa}</span>
-      </span>
-    );
-  }
   return (
-    <span dir="ltr" role="button" tabIndex={0}
-      aria-label={`${fr} — برای دیدن معنی فارسی نگه دار`}
-      className="holdable font-fr block text-left"
-      onPointerDown={(e) => press(e.pointerType === "mouse" ? 180 : 330)}
-      onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShow(true); } }}
-      onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") setShow(false); }}
-      onBlur={release}>
-      {body}
-      {show && <span dir="rtl" role="tooltip" className="hold-tip">{fa}</span>}
+    <span dir="ltr" data-fa={fa} tabIndex={0}
+      aria-label={`${fr} — appuie longtemps pour le persan`}
+      className="holdable font-fr block text-left">
+      <MarkedText fr={fr} mark={mark} />
     </span>
   );
 }
@@ -891,7 +1146,7 @@ function Feedback({ ok, why, almost }: { ok: boolean; why: FrFa; almost?: boolea
   useEffect(() => { moodCtx?.report(mood); }, [moodCtx, mood]);
   return (
     <div role="status" className="mt-3 flex items-start gap-3 rounded-xl px-3 py-2"
-      style={{ background: ok ? "var(--sage)" : almost ? "var(--sand)" : "var(--rose)" }}>
+      style={{ background: ok ? "var(--ok-bg)" : almost ? "var(--warn-bg)" : "var(--bad-bg)" }}>
       {moodCtx && (
         <span key={mood} className="mood-pop shrink-0" aria-hidden="true">
           <Traveller id={moodCtx.character} mood={mood} size={42} />
@@ -899,7 +1154,7 @@ function Feedback({ ok, why, almost }: { ok: boolean; why: FrFa; almost?: boolea
       )}
       <div className="min-w-0 flex-1">
         <p dir="ltr" className="font-fr text-left text-[16px] font-bold"
-          style={{ color: ok ? "var(--teal-dark)" : almost ? "#9A6B2F" : "var(--coral)" }}>
+          style={{ color: ok ? "var(--ok-fg)" : almost ? "var(--warn-fg)" : "var(--bad-fg)" }}>
           {ok ? "Bravo, c'est correct !" : almost ? "Presque ! Vérifie l'accent." : "Pas encore."}
         </p>
         <FrFaText t={why} block className="text-[16px] font-medium" />
@@ -941,7 +1196,8 @@ function GChoice({ ex, onAnswered }: { ex: Extract<GExercise, { kind: "choose" }
               className="font-fr rounded-xl border-2 px-4 py-2.5 text-left text-[17px] font-medium"
               style={{
                 borderColor: state === "right" ? "var(--teal)" : state === "wrong" ? "var(--coral)" : "var(--border)",
-                background: state === "right" ? "var(--sage)" : state === "wrong" ? "var(--rose)" : "var(--surface)",
+                background: state === "right" ? "var(--ok-bg)" : state === "wrong" ? "var(--bad-bg)" : "var(--surface)",
+                color: state === "right" ? "var(--ok-fg)" : state === "wrong" ? "var(--bad-fg)" : "var(--text)",
               }}>
               {opt}
               {state === "right" && <span className="float-right" style={{ color: "var(--teal)" }}><Icon name="check" size={19} /></span>}
@@ -971,7 +1227,7 @@ function GMatch({ ex }: { ex: Extract<GExercise, { kind: "match" }> }) {
           <div key={left} className="flex flex-wrap items-center gap-2">
             <span className="font-fr w-28 text-[18px] font-bold">{left}</span>
             <span aria-hidden="true" style={{ color: "var(--dim)" }}>→</span>
-            <select value={sel[i]} aria-label={`پاسخ ${left}`}
+            <select value={sel[i]} aria-label={`Réponse pour ${left}`} data-fa={`پاسخ ${left}`}
               onChange={(e) => { setSel((s) => s.map((v, k) => (k === i ? e.target.value : v))); setChecked(null); }}
               className="font-fr min-h-11 rounded-lg border-2 px-3 text-[17px] font-semibold"
               style={{
@@ -989,9 +1245,9 @@ function GMatch({ ex }: { ex: Extract<GExercise, { kind: "match" }> }) {
           </div>
         ))}
       </div>
-      <button type="button" onClick={check} disabled={sel.some((s) => !s)}
-        className="mt-3 rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal)" }}>
-        بررسی
+      <button type="button" onClick={check} disabled={sel.some((s) => !s)} data-fa="بررسی کن"
+        className="mt-3 rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal-bg)" }}>
+        Vérifier
       </button>
       {checked !== null && <Feedback ok={checked} why={ex.why} />}
     </div>
@@ -1009,12 +1265,12 @@ function GFill({ ex }: { ex: Extract<GExercise, { kind: "fill" | "transform" }> 
         <span>{ex.before}</span>
         <input value={value} onChange={(e) => { setValue(e.target.value); setState(null); }}
           onKeyDown={(e) => { if (e.key === "Enter") check(); }}
-          aria-label="جای خالی را پر کن" autoComplete="off" autoCapitalize="none"
+          aria-label="Complète le mot" data-fa="جای خالی را پر کن" autoComplete="off" autoCapitalize="none"
           className="w-40 rounded-lg border-2 px-3 py-1.5 text-center font-semibold"
           style={{ borderColor: state === "right" ? "var(--teal)" : state === "accent" ? "var(--mustard)" : state === "wrong" ? "var(--coral)" : "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
         <span>{ex.after}</span>
-        <button type="button" onClick={check} className="rounded-full px-4 py-1.5 text-base font-extrabold text-white" style={{ background: "var(--teal)" }}>
-          بررسی
+        <button type="button" onClick={check} data-fa="بررسی کن" className="rounded-full px-4 py-1.5 text-base font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>
+          Vérifier
         </button>
       </div>
       {state !== null && (
@@ -1034,10 +1290,10 @@ function GFill({ ex }: { ex: Extract<GExercise, { kind: "fill" | "transform" }> 
 
 const BLOCK_STYLE = (w: string): { bg: string; fg: string; roleFa: string } => {
   const lw = w.toLowerCase().replace(/[.,!?]/g, "");
-  if (["le", "la", "les", "un", "une", "des", "l'"].includes(lw)) return { bg: "#EFE9F7", fg: "#5B3E99", roleFa: "حرف تعریف" };
-  if (["je", "tu", "il", "elle", "nous", "vous", "ils", "elles", "on"].includes(lw)) return { bg: "#DCEEFF", fg: "#1D5C99", roleFa: "فاعل" };
-  if (["est", "sont", "suis", "es", "sommes", "êtes", "a", "ai", "as", "avons", "avez", "ont"].includes(lw)) return { bg: "#D9F2E4", fg: "#0B5A54", roleFa: "فعل" };
-  return { bg: "#FFE9C7", fg: "#8A5A00", roleFa: "متمم" };
+  if (["le", "la", "les", "un", "une", "des", "l'"].includes(lw)) return { bg: "var(--art-bg)", fg: "var(--art-fg)", roleFa: "حرف تعریف" };
+  if (["je", "tu", "il", "elle", "nous", "vous", "ils", "elles", "on"].includes(lw)) return { bg: "var(--sel-bg)", fg: "var(--sel-fg)", roleFa: "فاعل" };
+  if (["est", "sont", "suis", "es", "sommes", "êtes", "a", "ai", "as", "avons", "avez", "ont"].includes(lw)) return { bg: "var(--ok-bg)", fg: "var(--ok-fg)", roleFa: "فعل" };
+  return { bg: "var(--warn-bg)", fg: "var(--warn-fg)", roleFa: "متمم" };
 };
 
 function GReorder({ ex }: { ex: Extract<GExercise, { kind: "reorder" }> }) {
@@ -1054,9 +1310,9 @@ function GReorder({ ex }: { ex: Extract<GExercise, { kind: "reorder" }> }) {
   return (
     <div>
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
-      <p className="mt-1 text-sm font-bold" style={{ color: "var(--dim)" }}>
-        بلوک‌ها را بکش و در جمله بینداز، یا رویشان بزن تا سر جایشان بنشینند. رنگ هر بلوک نقشش را نشان می‌دهد.
-      </p>
+      <H fa="بلوک‌ها را بکش و در جمله بینداز، یا رویشان بزن تا سر جایشان بنشینند. رنگ هر بلوک نقشش را نشان می‌دهد." block className="mt-1 text-sm font-bold">
+        <span style={{ color: "var(--dim)" }}>Touche les blocs, ou glisse-les dans la phrase. La couleur montre le rôle du mot.</span>
+      </H>
       <div dir="ltr"
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
@@ -1066,14 +1322,14 @@ function GReorder({ ex }: { ex: Extract<GExercise, { kind: "reorder" }> }) {
           if (w && remaining.includes(w)) place(w);
         }}
         className="mt-3 flex min-h-[60px] flex-wrap items-center gap-2 rounded-2xl border-2 border-dashed px-3 py-2.5"
-        style={{ borderColor: dragOver ? "#3D5AFE" : "var(--border)", background: dragOver ? "#EEF1FF" : "transparent" }}
-        aria-label="جملهٔ ساخته‌شده">
+        style={{ borderColor: dragOver ? "#3D5AFE" : "var(--border)", background: dragOver ? "var(--soft)" : "transparent" }}
+        aria-label="Ta phrase">
         {picked.length === 0 && <span className="font-fr text-[19px]" style={{ color: "var(--dim)" }}>…</span>}
         {picked.map((w, i) => {
           const st = BLOCK_STYLE(w);
           return (
             <button key={`${w}-${i}`} type="button" onClick={() => { setPicked((p) => p.filter((_, k) => k !== i)); setState(null); }}
-              aria-label={`برداشتن کلمهٔ ${w} از جمله`}
+              aria-label={`Enlever le mot ${w}`} data-fa={`برداشتن کلمهٔ ${w} از جمله`}
               className="font-fr block-snap rounded-xl px-3.5 py-1.5 text-[18px] font-bold shadow-sm"
               style={{ background: st.bg, color: st.fg }}>
               {i === 0 ? w.replace(/^./, (c) => c.toUpperCase()) : w}
@@ -1088,7 +1344,7 @@ function GReorder({ ex }: { ex: Extract<GExercise, { kind: "reorder" }> }) {
             <button key={`${w}-${i}`} type="button" draggable
               onDragStart={(e) => e.dataTransfer.setData("text/plain", w)}
               onClick={() => place(w)}
-              aria-label={`افزودن کلمهٔ ${w} (${st.roleFa})`}
+              aria-label={`Ajouter le mot ${w}`} data-fa={`افزودن کلمهٔ ${w} (${st.roleFa})`}
               className="font-fr cursor-grab rounded-xl border-2 px-4 py-1.5 text-[17px] font-bold active:cursor-grabbing"
               style={{ borderColor: st.fg, color: st.fg, background: st.bg }}>
               {w}
@@ -1097,13 +1353,13 @@ function GReorder({ ex }: { ex: Extract<GExercise, { kind: "reorder" }> }) {
         })}
       </div>
       <div className="mt-3 flex gap-2">
-        <button type="button" onClick={check} disabled={picked.length !== ex.words.length}
-          className="rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal)" }}>
-          بررسی
+        <button type="button" onClick={check} disabled={picked.length !== ex.words.length} data-fa="بررسی کن"
+          className="rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal-bg)" }}>
+          Vérifier
         </button>
-        <button type="button" onClick={() => { setPicked([]); setState(null); }}
-          className="rounded-full border-2 px-4 py-1.5 font-bold" style={{ borderColor: "var(--border)" }}>
-          از اول
+        <button type="button" onClick={() => { setPicked([]); setState(null); }} data-fa="از اول"
+          className="rounded-full border-2 px-4 py-1.5 font-bold" style={{ borderColor: "var(--border)", color: "var(--ink)", background: "var(--surface)" }}>
+          Recommencer
         </button>
       </div>
       {state !== null && (
@@ -1130,34 +1386,34 @@ function GListen({ ex }: { ex: Extract<GExercise, { kind: "listen" }> }) {
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <span className="flex items-center gap-2">
-          <AudioBtn text={ex.hear} label="پخش صدای تمرین شنیداری" />
-          <span className="text-sm font-bold" style={{ color: "var(--dim)" }}>سرعت عادی</span>
+          <AudioBtn text={ex.hear} label="Écoute" />
+          <span data-fa="سرعت عادی" className="text-sm font-bold" style={{ color: "var(--dim)" }}>Normal</span>
         </span>
         <span className="flex items-center gap-2">
-          <AudioBtn text={ex.hear} slow label="پخش آهستهٔ تمرین شنیداری" />
-          <span className="text-sm font-bold" style={{ color: "var(--dim)" }}>آهسته</span>
+          <AudioBtn text={ex.hear} slow label="Écoute lentement" />
+          <span data-fa="آهسته" className="text-sm font-bold" style={{ color: "var(--dim)" }}>Lent</span>
         </span>
       </div>
       <div dir="ltr" className="mt-3 flex flex-wrap items-center gap-2 text-left">
         <input value={value} onChange={(e) => { setValue(e.target.value); setState(null); }}
           onKeyDown={(e) => { if (e.key === "Enter") check(); }}
-          aria-label="آنچه شنیدی بنویس" autoComplete="off" autoCapitalize="none"
+          aria-label="Écris ce que tu entends" data-fa="آنچه شنیدی بنویس" autoComplete="off" autoCapitalize="none"
           placeholder="Écris ici…"
           className="font-fr w-full max-w-sm rounded-lg border-2 px-3 py-2 text-[18px] font-semibold"
           style={{ borderColor: state === "right" ? "var(--teal)" : state === "accent" ? "var(--mustard)" : state === "wrong" ? "var(--coral)" : "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
         <button type="button" onClick={check} disabled={!value.trim()}
-          className="rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal)" }}>
-          بررسی
+          className="rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal-bg)" }}>
+          Vérifier
         </button>
       </div>
-      <p className="mt-2 text-sm font-bold" style={{ color: "var(--dim)" }}>
-        نشانه‌های روی حرف‌ها (é، è، ç…) بخشی از پاسخ‌اند؛ بزرگی و کوچکی حروف سخت گرفته نمی‌شود.
-      </p>
+      <H fa="نشانه‌های روی حرف‌ها (é، è، ç…) بخشی از پاسخ‌اند؛ بزرگی و کوچکی حروف سخت گرفته نمی‌شود." block className="mt-2 text-sm font-bold">
+        <span style={{ color: "var(--dim)" }}>Les accents (é, è, ç…) font partie de la réponse.</span>
+      </H>
       {state !== null && (
         <>
           {state !== "accent" && (
             <p dir="ltr" className="font-fr mt-2 flex items-center gap-2 text-left text-[17px] font-bold">
-              « {ex.hear} » <AudioBtn text={ex.hear} small label={`پخش دوبارهٔ ${ex.hear}`} />
+              « {ex.hear} » <AudioBtn text={ex.hear} small label={`Écoute encore : ${ex.hear}`} />
             </p>
           )}
           <Feedback ok={state === "right"} almost={state === "accent"}
@@ -1176,7 +1432,7 @@ function GFree({ ex }: { ex: Extract<GExercise, { kind: "free" }> }) {
     <div>
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} dir="ltr"
-        aria-label="جملهٔ خودت را به فرانسه بنویس" placeholder="Écris tes phrases ici…"
+        aria-label="Écris ta phrase en français" data-fa="جملهٔ خودت را به فرانسه بنویس" placeholder="Écris tes phrases ici…"
         className="font-fr mt-3 w-full rounded-xl border-2 px-3 py-2 text-left text-[18px]"
         style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
       <ul className="mt-3 space-y-2">
@@ -1195,14 +1451,14 @@ function GFree({ ex }: { ex: Extract<GExercise, { kind: "free" }> }) {
         <button type="button" disabled={text.trim().length < 3} onClick={() => setModelOpen(true)}
           className="mt-3 rounded-full border-2 border-dashed px-4 py-2 font-extrabold disabled:opacity-40"
           style={{ borderColor: "var(--mustard)" }}>
-          اول خودت بنویس، بعد پاسخ نمونه را ببین
+          <H fa="اول خودت بنویس، بعد پاسخ نمونه را ببین">Écris d'abord, puis regarde le modèle</H>
         </button>
       ) : (
         <div className="mt-3 rounded-xl p-3" style={{ background: "var(--sky)" }}>
           <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>Modèle</p>
           <p dir="ltr" className="font-fr mt-1 flex items-start gap-2 text-left text-[18px] font-medium">
             <span className="flex-1">{ex.model}</span>
-            <AudioBtn text={ex.model} small label="پخش پاسخ نمونه" />
+            <AudioBtn text={ex.model} small label="Écoute le modèle" />
           </p>
           <Feedback ok={checks.every(Boolean)} why={ex.why} />
         </div>
@@ -1221,21 +1477,21 @@ function GTap({ ex }: { ex: Extract<GExercise, { kind: "tap" }> }) {
       <div dir="ltr" className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-left">
         {ex.words.map((w, wi) => (
           <span key={w.word} className="flex items-center gap-1">
-            <span className="flex" role="group" aria-label={`کلمهٔ ${w.word}: حرف ساکت را بزن`}>
+            <span className="flex" role="group" aria-label={`${w.word} : touche la lettre muette`}>
               {[...w.word].map((letter, li) => {
                 const isTapped = tapped[wi] === li;
                 const isSilent = li === w.silent;
                 const revealed = tapped[wi] !== null;
                 return (
                   <button key={li} type="button" disabled={revealed}
-                    aria-label={`حرف ${letter} در ${w.word}`}
+                    aria-label={`Lettre ${letter} dans ${w.word}`} data-fa={`حرف ${letter} در ${w.word}`}
                     aria-pressed={isTapped}
                     onClick={() => setTapped((t) => t.map((v, k) => (k === wi ? li : v)))}
                     className="font-fr grid h-11 w-9 place-items-center rounded-lg border-2 text-[22px] font-bold"
                     style={{
                       borderColor: revealed && isSilent ? "var(--teal)" : isTapped ? "var(--coral)" : "var(--border)",
-                      background: revealed && isSilent ? "var(--sage)" : isTapped ? "var(--rose)" : "var(--surface)",
-                      color: revealed && isSilent ? "var(--teal-dark)" : "var(--text)",
+                      background: revealed && isSilent ? "var(--ok-bg)" : isTapped ? "var(--bad-bg)" : "var(--surface)",
+                      color: revealed && isSilent ? "var(--ok-fg)" : isTapped ? "var(--bad-fg)" : "var(--text)",
                       opacity: revealed && isSilent ? 0.75 : 1,
                     }}>
                     {letter}{revealed && isSilent && <sup aria-hidden="true" className="text-[13px]">∅</sup>}
@@ -1243,7 +1499,7 @@ function GTap({ ex }: { ex: Extract<GExercise, { kind: "tap" }> }) {
                 );
               })}
             </span>
-            <AudioBtn text={w.word} small label={`پخش ${w.word}`} />
+            <AudioBtn text={w.word} small label={`Écoute : ${w.word}`} />
             {tapped[wi] !== null && (
               <span style={{ color: tapped[wi] === w.silent ? "var(--teal)" : "var(--coral)" }}>
                 <Icon name={tapped[wi] === w.silent ? "check" : "x"} size={18} />
@@ -1257,14 +1513,14 @@ function GTap({ ex }: { ex: Extract<GExercise, { kind: "tap" }> }) {
   );
 }
 
-function GExerciseView({ ex, index }: { ex: GExercise; index?: number }) {
+function GExerciseView({ ex, index, total }: { ex: GExercise; index?: number; total?: number }) {
   const [fr, fa] = KIND_LABEL[ex.kind];
   return (
     <fieldset className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-      <legend className="sr-only">{ex.q.fa}</legend>
+      <legend className="sr-only">{ex.q.fr}</legend>
       <p className="mb-2 flex items-center gap-2 text-sm font-extrabold" style={{ color: "var(--dim)" }}>
-        {index !== undefined && <span className="font-code" dir="ltr">{index + 1}/10</span>}
-        <span dir="ltr" className="font-fr">{fr}</span> · {fa}
+        {index !== undefined && <span className="font-code" dir="ltr">{index + 1}/{total ?? 10}</span>}
+        <span dir="ltr" className="font-fr" data-fa={fa}>{fr}</span>
       </p>
       {ex.kind === "choose" && <GChoice ex={ex} />}
       {ex.kind === "match" && <GMatch ex={ex} />}
@@ -1284,27 +1540,33 @@ function MapLinkBanner({ lessonId, onOpenMap }: { lessonId: string; onOpenMap: (
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed p-4"
       style={{ borderColor: found.territory.color, background: found.territory.tint }}>
-      <p className="font-bold">
+      <p className="font-bold" data-fa={`جای این درس روی نقشهٔ گرامر: ${found.territory.fa}، ${found.point.fa}`}>
         <span dir="ltr" className="font-fr">Carte de grammaire : {found.territory.fr} → {found.point.fr}</span>
-        <span className="block text-sm" style={{ color: "var(--dim)" }}>
-          جای این درس روی نقشهٔ گرامر: {found.territory.fa}، {found.point.fa}
-        </span>
       </p>
       <button type="button" onClick={() => onOpenMap(found.point.id)}
-        aria-label={`دیدن جای درس روی نقشهٔ گرامر: ${found.point.fa}`}
+        aria-label={`Voir sur la carte : ${found.point.fr}`} data-fa="روی نقشه ببین"
         className="rounded-full px-4 py-2 font-extrabold text-white" style={{ background: found.territory.color }}>
-        روی نقشه ببین
+        Voir sur la carte
       </button>
     </div>
   );
 }
 
 function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap: (pointId: string) => void }) {
-  const g = UNIT0_GRAMMAR[lesson.id]!;
+  const points = upgradedPoints(lesson.id);
+  return (
+    <div className="space-y-10">
+      <MapLinkBanner lessonId={lesson.id} onOpenMap={onOpenMap} />
+      {points.map((g) => <GrammarPointBlock key={g.mapPointId} g={g} />)}
+    </div>
+  );
+}
+
+function GrammarPointBlock({ g }: { g: UpgradedGrammar }) {
   const [discovered, setDiscovered] = useState(false);
   return (
     <div className="space-y-6">
-      <MapLinkBanner lessonId={lesson.id} onOpenMap={onOpenMap} />
+      {g.title && <FrFaText t={g.title} block className="font-baloo text-2xl font-extrabold" />}
 
       <div>
         <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>1 · Découvre</p>
@@ -1312,13 +1574,13 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
           {g.discover.sentences.map((s) => (
             <li key={s.fr} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: "var(--sand)" }}>
               <div className="flex-1 text-[18px]"><HoldSentence fr={s.fr} fa={s.fa} mark={s.mark} /></div>
-              <AudioBtn text={s.fr} small label={`پخش ${s.fr}`} />
+              <AudioBtn text={s.fr} small label={`Écoute : ${s.fr}`} />
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-sm font-bold" style={{ color: "var(--dim)" }}>
-          این چهار جمله از گفت‌وگوی همین درس‌اند؛ بخش زرد را نگاه کن و الگو را حدس بزن. روی جمله نگه دار تا فارسی‌اش بیاید.
-        </p>
+        <H fa="این چهار جمله از گفت‌وگوی همین درس‌اند؛ بخش زرد را نگاه کن و الگو را حدس بزن. روی جمله نگه دار تا فارسی‌اش بیاید." block className="mt-2 text-sm font-bold">
+          <span style={{ color: "var(--dim)" }}>Ces quatre phrases viennent du dialogue. Regarde la partie jaune et devine.</span>
+        </H>
         <div className="mt-3 rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
           <GChoice ex={{ kind: "choose", q: g.discover.spot.q, options: g.discover.spot.options, answer: g.discover.spot.answer, why: g.discover.spot.why }}
             onAnswered={() => setDiscovered(true)} />
@@ -1327,7 +1589,7 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
 
       {!discovered ? (
         <p className="rounded-2xl border-2 border-dashed p-4 text-center font-extrabold" style={{ borderColor: "var(--mustard)" }} role="status">
-          اول الگو را در بخش «کشف کن» حدس بزن؛ بعد توضیح قدم‌به‌قدم باز می‌شود.
+          <H fa="اول الگو را در بخش «کشف کن» حدس بزن؛ بعد توضیح قدم‌به‌قدم باز می‌شود.">Devine d'abord. Après, l'explication s'ouvre.</H>
         </p>
       ) : (
         <>
@@ -1338,7 +1600,6 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
                 <article key={card.title.fr} className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
                   <FrFaText t={card.title} block className="text-[18px] font-bold" />
                   <div className="mt-3"><SegmentChips segments={card.diagram} /></div>
-                  <p className="mt-1 text-[13px] font-bold" style={{ color: "var(--dim)" }}>{card.diagramFa}</p>
                   <div className="mt-2"><FrFaText t={card.text} block className="text-[16px] leading-relaxed" /></div>
                 </article>
               ))}
@@ -1355,7 +1616,7 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
               <table className="font-fr w-full min-w-[340px] text-left text-[16px]">
                 <thead>
                   <tr>{table.head.map((h) => (
-                    <th key={h} className="border-b-2 px-2 py-2 font-bold" style={{ borderColor: "var(--teal)" }}>{h}</th>
+                    <th key={h} className="border-b-2 px-2 py-2 font-bold" style={{ borderColor: "var(--ok-border)" }}>{h}</th>
                   ))}</tr>
                 </thead>
                 <tbody>
@@ -1376,7 +1637,7 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
                                   </span>
                                 </span>
                               )}
-                              <AudioBtn text={text} small label={`پخش ${text}`} />
+                              <AudioBtn text={text} small label={`Écoute : ${text}`} />
                             </span>
                           </td>
                         );
@@ -1390,14 +1651,14 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
                 </div>
               ))}
               <p className="mt-2 text-[13px] font-bold" style={{ color: "var(--dim)" }}>
-                <span dir="rtl">ریشه سبز، پایان قرمز؛ پایان کم‌رنگ با ∅ ساکت است. کنار هر شکل دکمهٔ صدا هست.</span>
+                <H fa="ریشه سبز، پایان قرمز؛ پایان کم‌رنگ با ∅ ساکت است. کنار هر شکل دکمهٔ صدا هست.">Le radical est vert, la terminaison est rouge. ∅ = muet.</H>
               </p>
             </div>
           </div>
 
           <div>
             <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>4 · Erreurs fréquentes</p>
-            <p className="mt-1 font-bold" style={{ color: "var(--dim)" }}>اشتباه‌های رایج فارسی‌زبان‌ها</p>
+            <H fa="اشتباه‌های رایج فارسی‌زبان‌ها" block className="mt-1 font-bold"><span style={{ color: "var(--dim)" }}>Les erreurs fréquentes</span></H>
             <ul className="mt-2 space-y-3">
               {g.mistakes.map((m) => (
                 <li key={m.wrong} className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
@@ -1409,7 +1670,7 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
                     <span className="font-bold" style={{ color: "var(--teal-dark)" }}>
                       <span aria-hidden="true">✓ </span>{m.right}
                     </span>
-                    <AudioBtn text={m.right} small label={`پخش شکل درست: ${m.right}`} />
+                    <AudioBtn text={m.right} small label={`Écoute la bonne forme : ${m.right}`} />
                   </p>
                   <div className="mt-2"><FrFaText t={m.why} block className="text-[16px] font-medium" /></div>
                 </li>
@@ -1418,16 +1679,16 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
           </div>
 
           <div>
-            <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>5 · À toi ! Dix exercices</p>
-            <p className="mt-1 font-bold" style={{ color: "var(--dim)" }}>ده تمرین از آسان تا سخت؛ هر جواب غلط توضیح خودش را دارد.</p>
+            <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>5 · À toi ! {g.exercises.length} exercices</p>
+            <H fa="ده تمرین از آسان تا سخت؛ هر جواب غلط توضیح خودش را دارد." block className="mt-1 font-bold"><span style={{ color: "var(--dim)" }}>{g.exercises.length} exercices, du facile au difficile.</span></H>
             <div className="mt-3 space-y-3">
-              {g.exercises.map((ex, i) => <GExerciseView key={i} ex={ex} index={i} />)}
+              {g.exercises.map((ex, i) => <GExerciseView key={i} ex={ex} index={i} total={g.exercises.length} />)}
             </div>
           </div>
 
           <div>
             <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>6 · Révision</p>
-            <p className="mt-1 font-bold" style={{ color: "var(--dim)" }}>مرور سه نکته از درس‌های قبل</p>
+            <H fa="مرور سه نکته از درس‌های قبل" block className="mt-1 font-bold"><span style={{ color: "var(--dim)" }}>Révision : trois points des leçons d'avant.</span></H>
             <div className="mt-3 space-y-3">
               {g.review.map((r) => (
                 <div key={r.from}>
@@ -1479,16 +1740,16 @@ function VerbConjugator() {
         Atelier des verbes
       </p>
       <h4 dir="ltr" className="font-display mt-1 text-left text-2xl font-bold">Conjugue toi-même</h4>
-      <p className="mt-1 font-bold" style={{ color: "var(--dim)" }}>
-        یک فعل باقاعده انتخاب کن یا بنویس، ضمیر را برگزین و پایان فعل را خودت تایپ کن؛ همان لحظه بازخورد می‌گیری.
-      </p>
+      <H fa="یک فعل باقاعده انتخاب کن یا بنویس، ضمیر را برگزین و پایان فعل را خودت تایپ کن؛ همان لحظه بازخورد می‌گیری." block className="mt-1 font-bold">
+        <span style={{ color: "var(--dim)" }}>Choisis un verbe et un pronom. Écris la terminaison.</span>
+      </H>
 
       <div dir="ltr" className="mt-4 flex flex-wrap gap-2 text-left">
         {PRESET_VERBS.map((v) => (
           <button key={v} type="button" onClick={() => reset(v)} aria-pressed={clean === v}
             className="font-fr rounded-full border-2 px-3.5 py-1.5 text-[16px] font-bold"
             style={clean === v
-              ? { background: "var(--teal)", borderColor: "var(--teal)", color: "#fff" }
+              ? { background: "var(--teal-bg)", borderColor: "var(--ok-border)", color: "#fff" }
               : { borderColor: "var(--border)", background: "var(--surface)" }}>
             {v}
           </button>
@@ -1499,13 +1760,13 @@ function VerbConjugator() {
         <label className="block">
           <span className="font-fr block text-sm font-bold" style={{ color: "var(--dim)" }}>Infinitif</span>
           <input value={inf} onChange={(e) => reset(e.target.value)}
-            aria-label="مصدر فعل را بنویس" autoComplete="off" autoCapitalize="none"
+            aria-label="Écris l'infinitif" data-fa="مصدر فعل را بنویس" autoComplete="off" autoCapitalize="none"
             className="font-fr mt-1 w-44 rounded-lg border-2 px-3 py-2 text-[18px] font-bold"
             style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
         </label>
         <label className="block">
           <span className="font-fr block text-sm font-bold" style={{ color: "var(--dim)" }}>Pronom</span>
-          <select value={pronounIdx} aria-label="ضمیر را انتخاب کن"
+          <select value={pronounIdx} aria-label="Choisis le pronom" data-fa="ضمیر را انتخاب کن"
             onChange={(e) => { setPronounIdx(Number(e.target.value)); setTyped(""); setRevealed(false); }}
             className="font-fr mt-1 min-h-11 rounded-lg border-2 px-3 text-[18px] font-bold"
             style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }}>
@@ -1520,7 +1781,7 @@ function VerbConjugator() {
             « {clean} » : groupe 3, verbe irrégulier.
           </p>
           <div className="mt-1"><FrFaText t={irregular.note} block className="text-[16px] font-medium" /></div>
-          <p className="mt-2 font-bold" style={{ color: "var(--dim)" }}>این فعل اشتباه تو نیست؛ بی‌قاعده است و شکل‌هایش را اینجا ببین:</p>
+          <H fa="این فعل اشتباه تو نیست؛ بی‌قاعده است و شکل‌هایش را اینجا ببین:" block className="mt-2 font-bold"><span style={{ color: "var(--dim)" }}>Ce n'est pas ta faute : ce verbe est irrégulier. Regarde ses formes :</span></H>
           <ul dir="ltr" className="mt-2 grid gap-1.5 text-left sm:grid-cols-2">
             {irregular.forms.map((f) => <li key={f.pronoun}><VerbFormView f={f} /></li>)}
           </ul>
@@ -1531,19 +1792,19 @@ function VerbConjugator() {
             {regular.group === 1 ? "Groupe 1 : verbe en -er" : "Groupe 2 : verbe en -ir comme finir"}
           </p>
           <div dir="ltr" className="font-fr mt-2 flex flex-wrap items-center gap-2 text-left text-[26px]">
-            <span className="font-bold" style={{ color: "#2E6E9E" }}>
+            <span className="font-bold" style={{ color: "var(--gender-le)" }}>
               {form.full.startsWith("j'") ? "j'" : PRONOUNS[pronounIdx]?.split(" ")[0]}
             </span>
             <span className="font-bold" style={{ color: "var(--teal-dark)" }}>{displayStem}</span>
             <input value={typed} onChange={(e) => setTyped(e.target.value)}
-              aria-label="پایان فعل را تایپ کن" autoComplete="off" autoCapitalize="none"
+              aria-label="Écris la terminaison" data-fa="پایان فعل را تایپ کن" autoComplete="off" autoCapitalize="none"
               placeholder="…"
               className="w-32 rounded-lg border-2 px-3 py-1 text-center text-[24px] font-bold"
               style={{
                 borderColor: isCorrect ? "var(--teal)" : typedNorm && !isPrefix ? "var(--coral)" : "var(--border)",
                 background: isCorrect ? "var(--sage)" : "var(--surface)", color: "var(--coral)",
               }} />
-            {(isCorrect || revealed) && <AudioBtn text={form.full} label={`پخش ${form.full}`} />}
+            {(isCorrect || revealed) && <AudioBtn text={form.full} label={`Écoute : ${form.full}`} />}
           </div>
 
           <div role="status" aria-live="polite">
@@ -1571,7 +1832,7 @@ function VerbConjugator() {
           {!isCorrect && !revealed && (
             <button type="button" onClick={() => setRevealed(true)}
               className="mt-3 rounded-full border-2 border-dashed px-4 py-1.5 font-extrabold" style={{ borderColor: "var(--mustard)" }}>
-              جواب را نشان بده
+              <H fa="جواب را نشان بده">Voir la réponse</H>
             </button>
           )}
           {revealed && !isCorrect && (
@@ -1586,7 +1847,7 @@ function VerbConjugator() {
 
           <details className="mt-4">
             <summary className="cursor-pointer font-extrabold" style={{ color: "var(--teal-dark)" }}>
-              هر شش شکل {clean} را ببین
+              <H fa={`هر شش شکل ${clean} را ببین`}>Voir les six formes de {clean}</H>
             </summary>
             <ul dir="ltr" className="mt-2 grid gap-1.5 text-left sm:grid-cols-2">
               {regular.forms.map((f) => <li key={f.pronoun}><VerbFormView f={f} /></li>)}
@@ -1598,7 +1859,7 @@ function VerbConjugator() {
           <span dir="ltr" className="font-fr block text-left">
             Écris un infinitif en -er ou en -ir : parler, finir, regarder, choisir…
           </span>
-          یک مصدر با پایان -er یا -ir بنویس؛ مثلاً parler یا finir. فعل‌های بی‌قاعدهٔ معروف مثل aller و partir و venir را هم می‌شناسم و شکل‌هایشان را نشان می‌دهم.
+          <H fa="یک مصدر با پایان -er یا -ir بنویس؛ مثلاً parler یا finir. فعل‌های بی‌قاعدهٔ معروف مثل aller و partir و venir را هم می‌شناسم و شکل‌هایشان را نشان می‌دهم." block>Écris un verbe en -er ou en -ir. Je connais aussi aller, partir et venir.</H>
         </p>
       )}
     </div>
@@ -1612,15 +1873,13 @@ function VerbSystemPreview({ onOpenLesson }: { onOpenLesson: (id: string) => voi
   const finir = regularForms("finir")!;
   return (
     <div className="mt-4 space-y-4">
-      <p className="font-bold leading-relaxed" style={{ color: "var(--dim)" }}>
-        تصویر کلی فعل‌ها از همین حالا: سه گروه. معرفی کامل سه گروه اول واحد ۲ است (درس ۲.۲)؛
-        <span dir="ltr" className="font-fr"> être </span>و<span dir="ltr" className="font-fr"> avoir </span>
-        از واحد ۱ جدا یاد گرفته می‌شوند.
-      </p>
+      <H fa="تصویر کلی فعل‌ها از همین حالا: سه گروه. معرفی کامل سه گروه اول واحد ۲ است (درس ۲.۲)؛ être و avoir از واحد ۱ جدا یاد گرفته می‌شوند." block className="font-bold leading-relaxed">
+        <span style={{ color: "var(--dim)" }}>Les verbes : trois groupes. On les voit en détail dans l'unité 2 (leçon 2.2). Être et avoir sont à part, dès l'unité 1.</span>
+      </H>
       <div className="grid gap-3 lg:grid-cols-3">
         <article className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
           <h5 dir="ltr" className="font-display text-left text-xl font-bold">Groupe 1 · -er</h5>
-          <p className="text-sm font-bold" style={{ color: "var(--dim)" }}>همهٔ فعل‌های -er، به‌جز aller</p>
+          <H fa="همهٔ فعل‌های -er، به‌جز aller" block className="text-sm font-bold"><span style={{ color: "var(--dim)" }}>Tous les verbes en -er, sauf aller</span></H>
           <p dir="ltr" className="font-fr mt-2 text-left text-[16px] font-medium">
             radical + <b style={{ color: "var(--coral)" }}>e, es, e, ons, ez, ent</b>
           </p>
@@ -1630,7 +1889,7 @@ function VerbSystemPreview({ onOpenLesson }: { onOpenLesson: (id: string) => voi
         </article>
         <article className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
           <h5 dir="ltr" className="font-display text-left text-xl font-bold">Groupe 2 · -ir</h5>
-          <p className="text-sm font-bold" style={{ color: "var(--dim)" }}>مثل finir و choisir</p>
+          <H fa="مثل finir و choisir" block className="text-sm font-bold"><span style={{ color: "var(--dim)" }}>Comme finir et choisir</span></H>
           <p dir="ltr" className="font-fr mt-2 text-left text-[16px] font-medium">
             radical + <b style={{ color: "var(--coral)" }}>is, is, it, issons, issez, issent</b>
           </p>
@@ -1638,9 +1897,9 @@ function VerbSystemPreview({ onOpenLesson }: { onOpenLesson: (id: string) => voi
             {finir.forms.map((f) => <li key={f.pronoun}><VerbFormView f={f} /></li>)}
           </ul>
         </article>
-        <article className="rounded-2xl border p-4" style={{ borderColor: "var(--coral)", background: "var(--rose)" }}>
+        <article className="rounded-2xl border p-4" style={{ borderColor: "var(--bad-border)", background: "var(--rose)" }}>
           <h5 dir="ltr" className="font-display text-left text-xl font-bold">Groupe 3 · irréguliers</h5>
-          <p className="text-sm font-bold" style={{ color: "var(--dim)" }}>فعل‌های بی‌قاعده؛ هرکدام شکل خودش را دارد</p>
+          <H fa="فعل‌های بی‌قاعده؛ هرکدام شکل خودش را دارد" block className="text-sm font-bold"><span style={{ color: "var(--dim)" }}>Verbes irréguliers : chacun a ses formes</span></H>
           <div className="mt-2">
             <FrFaText block className="text-[16px] font-bold" t={{
               fr: "Attention : tous les verbes en -ir ne sont pas du groupe 2 ! Partir et venir sont du groupe 3.",
@@ -1653,8 +1912,8 @@ function VerbSystemPreview({ onOpenLesson }: { onOpenLesson: (id: string) => voi
             <li>venir : je viens, nous venons</li>
           </ul>
           <button type="button" onClick={() => onOpenLesson("2-2")}
-            className="mt-3 rounded-full px-4 py-1.5 font-extrabold text-white" style={{ background: "var(--teal)" }}>
-            معرفی سه گروه در درس ۲.۲
+            className="mt-3 rounded-full px-4 py-1.5 font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>
+            <H fa="معرفی سه گروه در درس ۲.۲">Les trois groupes : leçon 2.2</H>
           </button>
         </article>
       </div>
@@ -1672,7 +1931,7 @@ function VerbSystemPreview({ onOpenLesson }: { onOpenLesson: (id: string) => voi
 
       <article className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
         <h5 dir="ltr" className="font-display text-left text-xl font-bold">Petits changements d'orthographe</h5>
-        <p className="text-sm font-bold" style={{ color: "var(--dim)" }}>تغییرهای کوچک املایی در گروه ۱، بعد از قاعدهٔ اصلی</p>
+        <H fa="تغییرهای کوچک املایی در گروه ۱، بعد از قاعدهٔ اصلی" block className="text-sm font-bold"><span style={{ color: "var(--dim)" }}>Petits changements dans le groupe 1</span></H>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
           {SPELLING_CHANGES.map((s) => (
             <li key={s.inf} className="rounded-xl p-3" style={{ background: "var(--sand)" }}>
@@ -1680,15 +1939,15 @@ function VerbSystemPreview({ onOpenLesson }: { onOpenLesson: (id: string) => voi
                 <span style={{ color: "var(--dim)" }}>{s.inf}</span>
                 <span aria-hidden="true">→</span>
                 <b>{s.form}</b>
-                <AudioBtn text={s.form} small label={`پخش ${s.form}`} />
+                <AudioBtn text={s.form} small label={`Écoute : ${s.form}`} />
               </p>
               <div className="mt-1"><FrFaText t={s.why} block className="text-[15px] font-medium" /></div>
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-sm font-bold" style={{ color: "var(--dim)" }}>
-          ریشه سبز و پایان قرمز است؛ پایان کم‌رنگ با نشانهٔ ∅ ساکت است و خوانده نمی‌شود.
-        </p>
+        <H fa="ریشه سبز و پایان قرمز است؛ پایان کم‌رنگ با نشانهٔ ∅ ساکت است و خوانده نمی‌شود." block className="mt-3 text-sm font-bold">
+          <span style={{ color: "var(--dim)" }}>Radical vert, terminaison rouge. ∅ = on ne l'entend pas.</span>
+        </H>
       </article>
 
       <VerbConjugator />
@@ -1697,7 +1956,7 @@ function VerbSystemPreview({ onOpenLesson }: { onOpenLesson: (id: string) => voi
 }
 
 type SlimProps = {
-  character: CharId; streak: number; pin: boolean; onTogglePin: () => void;
+  character: CharId; streak: number;
   night: boolean; onToggleNight: () => void; onHome: () => void;
   onOpenMap?: () => void; onChangeCharacter: () => void;
 };
@@ -1719,61 +1978,54 @@ function SlimBar({ color, on, titleFr, titleFa, onBack, backLabel, slim }: {
         style={{ background: color, color: on }}>
         <button type="button" onClick={onBack} aria-label={backLabel}
           className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/20 px-3 py-2 font-extrabold">
-          <Icon name="back" size={18} /> <span className="hidden min-[420px]:inline">برگشت</span>
+          <Icon name="back" size={18} /> <span className="hidden min-[420px]:inline" data-fa="برگشت">Retour</span>
         </button>
-        <p className="flex min-w-0 flex-1 items-baseline justify-center gap-1.5 whitespace-nowrap leading-tight" role="status">
+        <p className="flex min-w-0 flex-1 items-baseline justify-center gap-1.5 whitespace-nowrap leading-tight" role="status" data-fa={titleFa}>
           <span dir="ltr" className="font-baloo whitespace-nowrap text-[15px] font-extrabold min-[480px]:text-[19px]">{titleFr}</span>
-          <span className="whitespace-nowrap text-[11px] font-bold opacity-90 min-[480px]:text-[13px]">{titleFa}</span>
         </p>
         <span className="block shrink-0" aria-hidden="true"><Traveller id={slim.character} mood="hello" size={30} /></span>
         <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)}
-          aria-haspopup="menu" aria-expanded={menuOpen} aria-label="منوی صفحه"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white font-extrabold shadow" style={{ color: INK }}>
+          aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Menu" data-fa="منوی صفحه"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white font-extrabold shadow" style={{ color: "var(--ink)" }}>
           <Icon name={menuOpen ? "x" : "menu"} size={22} strokeWidth={2.4} />
         </button>
         {menuOpen && (
           <>
-            <button type="button" aria-label="بستن منو" onClick={closeMenu} className="fixed inset-0 z-[-1] cursor-default" tabIndex={-1} />
-            <div role="menu" aria-label="منوی صفحه"
+            <button type="button" aria-label="Fermer le menu" onClick={closeMenu} className="fixed inset-0 z-[-1] cursor-default" tabIndex={-1} />
+            <div role="menu" aria-label="Menu"
               onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); closeMenu(); } }}
               className="menu-in absolute left-0 top-[calc(100%+10px)] z-40 w-[min(320px,88vw)] overflow-hidden rounded-[26px] border-[3px] bg-white shadow-2xl"
-              style={{ borderColor: "#E4E4F0", color: INK }}>
-              <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "#4A4A63" }}>
-                <span>{titleFa}</span><span>{faNum(slim.streak)} روز پیاپی</span>
+              style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+              <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "var(--dim)" }}>
+                <span data-fa={titleFa}>{titleFr}</span><span data-fa={`${slim.streak} روز پیاپی`}>{slim.streak} jours</span>
               </p>
               <div className="p-2">
                 {slim.onOpenMap && (
                   <button ref={firstMenuRef} type="button" role="menuitem"
                     onClick={() => { setMenuOpen(false); slim.onOpenMap?.(); }}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="pinIcon" size={20} /> نقشهٔ گرامر <span dir="ltr" className="font-baloo text-sm">Carte de grammaire</span>
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                    <Icon name="pinIcon" size={20} /> <span data-fa="نقشهٔ گرامر">Carte de grammaire</span>
                   </button>
                 )}
-                <button type="button" role="menuitemcheckbox" aria-checked={slim.pin} onClick={slim.onTogglePin}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                  <Icon name="pinIcon" size={20} />
-                  <span className="flex-1">ترجمهٔ فارسی همیشه نشان داده شود</span>
-                  <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: slim.pin ? "#00A676" : "#B9B9CC" }}>{slim.pin ? "روشن" : "خاموش"}</span>
-                </button>
                 <button type="button" role="menuitemcheckbox" aria-checked={slim.night} onClick={slim.onToggleNight}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
                   <Icon name={slim.night ? "sun" : "moon"} size={20} />
-                  <span className="flex-1">حالت شب</span>
-                  <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: slim.night ? "#00A676" : "#B9B9CC" }}>{slim.night ? "روشن" : "خاموش"}</span>
+                  <span className="flex-1" data-fa="حالت شب">Mode nuit</span>
+                  <span className="rounded-full px-2.5 py-0.5 text-sm font-extrabold" style={{ background: slim.night ? "#00A676" : "var(--line)", color: slim.night ? "#FFFFFF" : "var(--ink)" }}>{slim.night ? "On" : "Off"}</span>
                 </button>
                 <button type="button" role="menuitem"
                   onClick={() => { setMenuOpen(false); slim.onChangeCharacter(); }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                  <Icon name="swap" size={20} /> تغییر مسافر ({c.fa})
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                  <Icon name="swap" size={20} /> <span data-fa={`تغییر مسافر (${c.fa})`}>Changer de voyageur ({c.name})</span>
                 </button>
                 <button type="button" role="menuitem"
                   onClick={() => { setMenuOpen(false); slim.onHome(); }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                  <Icon name="house" size={20} /> برگشت به مسیر سفر
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                  <Icon name="house" size={20} /> <span data-fa="برگشت به مسیر سفر">Retour au voyage</span>
                 </button>
               </div>
-              <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "#E4E4F0", color: "#4A4A63" }}>
-                راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید.
+              <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "var(--line)", color: "var(--dim)" }}>
+                <H fa="راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید.">Appuie longtemps pour voir le persan.</H>
               </p>
             </div>
           </>
@@ -1800,9 +2052,9 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }
   }, [focusPointId]);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6" style={{ color: "var(--ink)" }}>
       <SlimBar color="#17172B" on="#FFFFFF" titleFr="Carte de grammaire" titleFa="نقشهٔ گرامر"
-        onBack={onBack} backLabel="برگشت به مسیر سفر" slim={slim} />
+        onBack={onBack} backLabel="Retour au voyage" slim={slim} />
 
       <header className="mt-4 rounded-[32px] p-5 shadow-lg sm:p-8" style={{ background: "#17172B", color: "#FFFFFF" }}>
         <p dir="ltr" className="font-baloo text-left text-lg font-bold" style={{ color: "#FFB000" }}>
@@ -1812,8 +2064,10 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }
           <h2 className="font-baloo text-left text-5xl font-extrabold leading-tight sm:text-6xl">
             Carte de<br /><span style={{ color: "#FFB000" }}>grammaire</span>
           </h2>
-          <p dir="rtl" className="max-w-sm text-right text-lg font-bold leading-relaxed" style={{ color: "#D8D8EA" }}>
-            نقشهٔ گرامر: اول تصویر کلی کل A1 را ببین، بعد در هر درس وارد جزئیات شو. هر نکته به درس خودش وصل است.
+          <p className="max-w-sm text-lg font-bold leading-relaxed" style={{ color: "#D8D8EA" }}>
+            <H fa="نقشهٔ گرامر: اول تصویر کلی کل A1 را ببین، بعد در هر درس وارد جزئیات شو. هر نکته به درس خودش وصل است.">
+              D'abord tout le A1. Après, les détails dans chaque leçon.
+            </H>
           </p>
         </div>
         <div className="mt-4">
@@ -1823,7 +2077,7 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }
           }} />
         </div>
 
-        <nav aria-label="مسیر واحدهای دوره" className="mt-6">
+        <nav aria-label="Les unités du cours" className="mt-6">
           <ol className="flex flex-wrap items-center gap-1.5">
             {COURSE.map((content) => {
               const doneN = content.lessons.filter((l) => learner.done.includes(l.id)).length;
@@ -1832,13 +2086,13 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }
                 <li key={content.n} className="flex items-center gap-1.5">
                   <span className="rounded-full border-2 px-3 py-1 text-sm font-extrabold"
                     style={isCurrent
-                      ? { borderColor: "var(--coral)", background: "var(--rose)" }
+                      ? { borderColor: "var(--bad-border)", background: "var(--rose)" }
                       : doneN === content.lessons.length
-                        ? { borderColor: "var(--teal)", background: "var(--sage)" }
+                        ? { borderColor: "var(--ok-border)", background: "var(--sage)" }
                         : { borderColor: "var(--border)", background: "var(--surface)", color: "var(--dim)" }}>
-                    واحد {faNum(content.n)}
-                    {doneN > 0 && <span> · {faNum(doneN)}/{faNum(content.lessons.length)}</span>}
-                    {isCurrent && <span> · اینجایی</span>}
+                    <span data-fa={`واحد ${content.n}`}>Unité {content.n}</span>
+                    {doneN > 0 && <span> · {doneN}/{content.lessons.length}</span>}
+                    {isCurrent && <span data-fa="اینجایی"> · tu es ici</span>}
                   </span>
                   {content.n < 10 && <span aria-hidden="true" style={{ color: "var(--dim)" }}>←</span>}
                 </li>
@@ -1846,9 +2100,8 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }
             })}
           </ol>
           {nextEntry && (
-            <p className="mt-3 font-extrabold" role="status">
-              الان اینجایی: درس <span dir="ltr" className="font-fr">{nextEntry.lesson.num} {nextEntry.lesson.title}</span>
-              {" "}({nextEntry.lesson.fa})
+            <p className="mt-3 font-extrabold" role="status" data-fa={`الان اینجایی: درس ${nextEntry.lesson.num} (${nextEntry.lesson.fa})`}>
+              Tu es ici : leçon <span dir="ltr" className="font-fr">{nextEntry.lesson.num} {nextEntry.lesson.title}</span>
             </p>
           )}
         </nav>
@@ -1856,12 +2109,11 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }
 
             <div className="mt-5 space-y-5">
         {TERRITORIES.map((territory) => (
-          <section key={territory.id} id={`map-territory-${territory.id}`} aria-label={territory.fa}
+          <section key={territory.id} id={`map-territory-${territory.id}`} aria-label={territory.fr}
             className="scroll-mt-24 rounded-3xl border p-5 sm:p-6"
             style={{ borderColor: "var(--border)", background: territory.tint }}>
             <div className="flex flex-wrap items-baseline gap-x-3" dir="ltr">
-              <h3 className="font-display text-left text-3xl font-black" style={{ color: territory.color }}>{territory.fr}</h3>
-              <span dir="rtl" className="text-lg font-extrabold">{territory.fa}</span>
+              <h3 className="font-display text-left text-3xl font-black" style={{ color: territory.color }} data-fa={territory.fa}>{territory.fr}</h3>
             </div>
             <div className="mt-2"><FrFaText t={territory.what} block className="text-[17px] font-medium" /></div>
 
@@ -1875,8 +2127,8 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }
                 return (
                   <li key={point.id} id={`map-point-${point.id}`} className="scroll-mt-32">
                     <button type="button" onClick={() => onOpenLesson(point.lessonId)}
-                      aria-label={`${point.fa}، درس ${point.lessonNum}${done ? "، تمام‌شده" : ""}${point.planned ? "، در واحد " + faNum(point.unit) + " آموزش داده می‌شود" : ""}، رفتن به درس`}
-                      className="flex w-full items-center gap-3 rounded-2xl border-2 p-3.5 text-right"
+                      aria-label={`${point.fr}, leçon ${point.lessonNum}${done ? ", terminée" : ""}${point.planned ? ", unité " + point.unit : ""}`} data-fa={point.fa}
+                      className="flex w-full items-center gap-3 rounded-2xl border-2 p-3.5 text-left"
                       style={{
                         borderColor: focused ? "var(--coral)" : done ? "var(--teal)" : "var(--border)",
                         background: "var(--surface)",
@@ -1888,14 +2140,13 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }
                       </span>
                       <span className="min-w-0 flex-1">
                         <span dir="ltr" className="font-fr block text-left text-[17px] font-bold leading-snug">{point.fr}</span>
-                        <span className="block text-sm font-bold" style={{ color: "var(--dim)" }}>{point.fa}</span>
                         <span className="mt-1 flex flex-wrap gap-1.5">
-                          {focused && <span className="rounded-full px-2 py-0.5 text-xs font-extrabold text-white" style={{ background: "var(--coral)" }}>اینجایی</span>}
-                          {done && <span className="rounded-full px-2 py-0.5 text-xs font-extrabold text-white" style={{ background: "var(--teal)" }}>تمام‌شده ✓</span>}
-                          {!done && isNext && <span className="rounded-full px-2 py-0.5 text-xs font-extrabold" style={{ background: "var(--rose)", color: "var(--coral)" }}>درس بعدی تو</span>}
+                          {focused && <span data-fa="اینجایی" className="rounded-full px-2 py-0.5 text-xs font-extrabold text-white" style={{ background: "var(--coral-bg)" }}>Tu es ici</span>}
+                          {done && <span data-fa="تمام‌شده" className="rounded-full px-2 py-0.5 text-xs font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>Terminé ✓</span>}
+                          {!done && isNext && <span data-fa="درس بعدی تو" className="rounded-full px-2 py-0.5 text-xs font-extrabold" style={{ background: "var(--bad-bg)", color: "var(--bad-fg)" }}>Ta prochaine leçon</span>}
                           {point.planned && (
-                            <span className="rounded-full px-2 py-0.5 text-xs font-extrabold" style={{ background: "var(--sand)", color: "var(--dim)" }}>
-                              در واحد {faNum(point.unit)} کامل می‌شود
+                            <span data-fa={`در واحد ${point.unit} کامل می‌شود`} className="rounded-full px-2 py-0.5 text-xs font-extrabold" style={{ background: "var(--warn-bg)", color: "var(--warn-fg)" }}>
+                              Unité {point.unit}
                             </span>
                           )}
                         </span>
@@ -1923,11 +2174,11 @@ function PhonetiqueBlock({ lesson }: { lesson: Lesson }) {
     <div className="space-y-5">
       <FrFaText t={p.explain} block className="text-[17px] leading-relaxed" />
       <div>
-        <h4 className="font-extrabold">گوش کن و انتخاب کن <span dir="ltr" className="font-fr text-sm font-semibold" style={{ color: "var(--dim)" }}>Écoute et choisis</span></h4>
+        <h4 className="font-extrabold"><H fa="گوش کن و انتخاب کن">Écoute et choisis</H></h4>
         <div className="mt-3 space-y-3">
           {p.pairs.map((pair, i) => (
             <div key={pair.hear} className="flex flex-wrap items-center gap-2 rounded-2xl border p-3" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-              <AudioBtn text={pair.hear} label={`پخش نمونهٔ شنیداری ${faNum(i + 1)}`} />
+              <AudioBtn text={pair.hear} label={`Écoute l'exemple ${i + 1}`} />
               <div className="flex flex-wrap gap-2" dir="ltr">
                 {pair.options.map((opt, j) => {
                   const picked = answers[i] === j;
@@ -1938,7 +2189,8 @@ function PhonetiqueBlock({ lesson }: { lesson: Lesson }) {
                       className="font-fr rounded-full border-2 px-4 py-2 text-[16px] font-medium"
                       style={{
                         borderColor: answers[i] !== null && right ? "var(--teal)" : picked ? "var(--coral)" : "var(--border)",
-                        background: answers[i] !== null && right ? "var(--sage)" : picked ? "var(--rose)" : "var(--surface)",
+                        background: answers[i] !== null && right ? "var(--ok-bg)" : picked ? "var(--bad-bg)" : "var(--surface)",
+                        color: answers[i] !== null && right ? "var(--ok-fg)" : picked ? "var(--bad-fg)" : "var(--text)",
                       }}>
                       {opt}
                     </button>
@@ -1947,7 +2199,7 @@ function PhonetiqueBlock({ lesson }: { lesson: Lesson }) {
               </div>
               {answers[i] !== null && (
                 <span role="status" className="font-bold" style={{ color: answers[i] === pair.answer ? "var(--teal)" : "var(--coral)" }}>
-                  {answers[i] === pair.answer ? "آفرین، گوشت گرفت!" : "یک بار دیگر گوش کن."}
+                  {answers[i] === pair.answer ? "Bravo, tu as bien entendu !" : "Écoute encore une fois."}
                 </span>
               )}
             </div>
@@ -1955,18 +2207,18 @@ function PhonetiqueBlock({ lesson }: { lesson: Lesson }) {
         </div>
       </div>
       <div>
-        <h4 className="font-extrabold">با صدای بلند تکرار کن <span dir="ltr" className="font-fr text-sm font-semibold" style={{ color: "var(--dim)" }}>Répète à voix haute</span></h4>
+        <h4 className="font-extrabold"><H fa="با صدای بلند تکرار کن">Répète à voix haute</H></h4>
         <ul className="mt-3 space-y-2" dir="ltr">
           {p.repeat.map((line, i) => (
             <li key={line} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
-              <AudioBtn text={line} small label={`پخش ${line}`} />
-              <AudioBtn text={line} slow small label={`پخش آهستهٔ ${line}`} />
+              <AudioBtn text={line} small label={`Écoute : ${line}`} />
+              <AudioBtn text={line} slow small label={`Écoute lentement : ${line}`} />
               <p className="font-fr flex-1 text-left text-[18px] font-medium">{line}</p>
-              <button type="button" aria-pressed={said[i]} aria-label={`گفتم: ${line}`}
+              <button type="button" aria-pressed={said[i]} aria-label={`Je l'ai dit : ${line}`} data-fa={`گفتم: ${line}`}
                 onClick={() => setSaid((s) => s.map((v, k) => (k === i ? !v : v)))}
                 className="flex items-center gap-1 rounded-full border-2 px-3 py-1.5 text-sm font-bold"
                 style={{ borderColor: said[i] ? "var(--teal)" : "var(--border)", color: said[i] ? "var(--teal)" : "var(--dim)" }}>
-                <Icon name="mic" size={15} /> گفتم
+                <Icon name="mic" size={15} /> Je l'ai dit
               </button>
             </li>
           ))}
@@ -1995,17 +2247,17 @@ function ListeningBlock({ lesson, slow: slowProp, character = "sara" }: { lesson
   return (
     <div className="space-y-5">
       <FrFaText t={l.title} block className="text-[18px] font-semibold" />
-      <p className="font-bold" style={{ color: "var(--dim)" }}>اول بدون متن گوش کن و به سؤال‌ها جواب بده؛ متن بعد از جواب‌ها باز می‌شود.</p>
+      <H fa="اول بدون متن گوش کن و به سؤال‌ها جواب بده؛ متن بعد از جواب‌ها باز می‌شود." block className="font-bold"><span style={{ color: "var(--dim)" }}>Écoute sans le texte. Réponds aux questions. Après, tu vois le texte.</span></H>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={play} aria-label={playing ? "توقف شنیدار" : "پخش شنیدار"}
-          className="flex items-center gap-2 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal)" }}>
-          <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "توقف" : "پخش شنیدار"}
+        <button type="button" onClick={play} aria-label={playing ? "Arrêter" : "Écouter"} data-fa={playing ? "توقف" : "پخش شنیدار"}
+          className="flex items-center gap-2 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>
+          <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "Arrêter" : "Écouter"}
         </button>
         {slowProp === undefined && (
           <button type="button" onClick={() => setSlowLocal((s) => !s)} aria-pressed={slow}
             className="rounded-full border-2 px-4 py-2 font-bold"
             style={{ borderColor: slow ? "var(--teal)" : "var(--border)", color: slow ? "var(--teal)" : "var(--dim)" }}>
-            آهسته {slow ? "روشن" : "خاموش"}
+            <span data-fa="صدای آهسته">Lent : {slow ? "On" : "Off"}</span>
           </button>
         )}
         {playing && <span className="font-code text-sm font-bold" style={{ color: "var(--dim)" }} dir="ltr">{current + 1} / {l.lines.length}</span>}
@@ -2013,7 +2265,7 @@ function ListeningBlock({ lesson, slow: slowProp, character = "sara" }: { lesson
       <div className="space-y-3">
         {l.questions.map((q, i) => (
           <fieldset key={q.q.fr} className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-            <legend className="sr-only">{q.q.fa}</legend>
+            <legend className="sr-only">{q.q.fr}</legend>
             <FrFaText t={q.q} block className="text-[17px] font-medium" />
             <div className="mt-3 grid gap-2" dir="ltr">
               {q.options.map((opt, j) => {
@@ -2025,7 +2277,8 @@ function ListeningBlock({ lesson, slow: slowProp, character = "sara" }: { lesson
                     className="font-fr rounded-xl border-2 px-4 py-2.5 text-left text-[17px] font-medium"
                     style={{
                       borderColor: answers[i] !== null && right ? "var(--teal)" : picked ? "var(--coral)" : "var(--border)",
-                      background: answers[i] !== null && right ? "var(--sage)" : picked ? "var(--rose)" : "var(--surface)",
+                      background: answers[i] !== null && right ? "var(--ok-bg)" : picked ? "var(--bad-bg)" : "var(--surface)",
+                        color: answers[i] !== null && right ? "var(--ok-fg)" : picked ? "var(--bad-fg)" : "var(--text)",
                     }}>
                     {opt}
                   </button>
@@ -2033,16 +2286,14 @@ function ListeningBlock({ lesson, slow: slowProp, character = "sara" }: { lesson
               })}
             </div>
             {answers[i] !== null && (
-              <p role="status" className="mt-3 font-bold" style={{ color: answers[i] === q.answer ? "var(--teal)" : "var(--coral)" }}>
-                {answers[i] === q.answer ? "درست است! " : "نه دقیقاً. "}{q.why}
-              </p>
+              <WhyFeedback ok={answers[i] === q.answer} whyFa={q.why} />
             )}
           </fieldset>
         ))}
       </div>
       <button type="button" disabled={!allAnswered} onClick={() => setShowTranscript((s) => !s)} aria-expanded={showTranscript}
         className="rounded-full border-2 px-5 py-2.5 font-extrabold disabled:opacity-40" style={{ borderColor: "var(--ink)" }}>
-        {showTranscript ? "پنهان‌کردن متن" : allAnswered ? "دیدن متن شنیدار" : "متن بعد از جواب‌دادن به هر سه سؤال باز می‌شود"}
+        {showTranscript ? "Cacher le texte" : allAnswered ? "Voir le texte" : "Réponds aux trois questions, puis vois le texte"}
       </button>
       {showTranscript && (
         <ol className="space-y-2" dir="ltr">
@@ -2051,7 +2302,7 @@ function ListeningBlock({ lesson, slow: slowProp, character = "sara" }: { lesson
               style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
               <span className="font-code pt-1 text-[11px] font-bold uppercase tracking-widest" style={{ color: "var(--dim)" }}>{line.who}</span>
               <Fr fr={line.fr} fa={line.fa} className="flex-1 text-[18px]" />
-              <AudioBtn text={line.fr} slow={slow} small label={`پخش خط ${faNum(i + 1)}`} />
+              <AudioBtn text={line.fr} slow={slow} small label={`Écoute la ligne ${i + 1}`} />
             </li>
           ))}
         </ol>
@@ -2074,7 +2325,7 @@ function ProductionBlock({ lesson, character = "sara" }: { lesson: Lesson; chara
   return (
     <div className="space-y-6">
       <div className="rounded-2xl p-4" style={{ background: "var(--rose)" }}>
-        <h4 className="flex items-center gap-2 font-extrabold"><Icon name="mic" size={19} /> گفتن <span dir="ltr" className="font-fr text-sm font-semibold" style={{ color: "var(--dim)" }}>Production orale</span></h4>
+        <h4 className="flex items-center gap-2 font-extrabold"><Icon name="mic" size={19} /> <H fa="گفتن">Parler</H></h4>
         <div className="mt-2"><FrFaText t={p.speak} block className="text-[17px] leading-relaxed" /></div>
         <div className="mt-3 rounded-xl px-3 py-2" style={{ background: "var(--surface)" }}>
           <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--coral)" }}>Variante</p>
@@ -2082,16 +2333,16 @@ function ProductionBlock({ lesson, character = "sara" }: { lesson: Lesson; chara
         </div>
       </div>
       <div>
-        <h4 className="flex items-center gap-2 font-extrabold"><Icon name="pen" size={19} /> نوشتن <span dir="ltr" className="font-fr text-sm font-semibold" style={{ color: "var(--dim)" }}>Production écrite</span></h4>
+        <h4 className="flex items-center gap-2 font-extrabold"><Icon name="pen" size={19} /> <H fa="نوشتن">Écrire</H></h4>
         <div className="mt-2"><FrFaText t={p.write} block className="text-[17px] leading-relaxed" /></div>
         <label className="mt-3 block">
-          <span className="sr-only">متن تو به فرانسه</span>
+          <span className="sr-only">Ton texte en français</span>
           <textarea dir="ltr" value={text} onChange={(e) => setText(e.target.value)} rows={4}
             placeholder="Écris ici en français…"
             className="font-fr w-full rounded-2xl border-2 p-4 text-left text-[18px] leading-relaxed"
             style={{ borderColor: "var(--border)", background: "var(--bg)", color: "var(--text)" }} />
         </label>
-        <p className="mt-1 text-sm font-bold" style={{ color: "var(--dim)" }}>{faNum(words)} کلمه</p>
+        <p data-fa={`${words} کلمه`} className="mt-1 text-sm font-bold" style={{ color: "var(--dim)" }}>{words} mots</p>
         <ul className="mt-3 space-y-2">
           {p.checklist.map((c, i) => (
             <li key={c.fr}>
@@ -2105,13 +2356,13 @@ function ProductionBlock({ lesson, character = "sara" }: { lesson: Lesson; chara
         </ul>
         <button type="button" disabled={words < 5} onClick={() => setModelOpen((o) => !o)} aria-expanded={modelOpen}
           className="mt-4 rounded-full border-2 px-5 py-2.5 font-extrabold disabled:opacity-40" style={{ borderColor: "var(--ink)" }}>
-          {modelOpen ? "پنهان‌کردن نمونه" : words < 5 ? "اول خودت بنویس، بعد نمونه را ببین" : "دیدن پاسخ نمونه"}
+          {modelOpen ? "Cacher le modèle" : words < 5 ? "Écris d'abord, puis regarde le modèle" : "Voir le modèle"}
         </button>
         {modelOpen && (
           <div dir="ltr" className="mt-3 rounded-2xl p-4" style={{ background: "var(--sage)" }}>
             <p className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--teal-dark)" }}>Modèle</p>
             <p className="font-fr mt-1 text-left text-[18px] leading-relaxed">{p.model}</p>
-            <div className="mt-2"><AudioBtn text={p.model} small label="پخش پاسخ نمونه" /></div>
+            <div className="mt-2"><AudioBtn text={p.model} small label="Écoute le modèle" /></div>
           </div>
         )}
       </div>
@@ -2126,8 +2377,8 @@ function MediaCard({ media, compact = false }: { media: Media; compact?: boolean
   return (
     <article className="flex h-full flex-col rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: "var(--coral)" }}>
-          <Icon name={MEDIA_ICON[media.kind]} size={15} /> {media.kindFa}
+        <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: "var(--coral-bg)" }}>
+          <Icon name={MEDIA_ICON[media.kind]} size={15} /> <span data-fa={media.kindFa}>{media.kind}</span>
         </span>
         <span className="font-code text-xs font-bold" style={{ color: "var(--dim)" }} dir="ltr">{media.minutes}</span>
       </div>
@@ -2135,7 +2386,7 @@ function MediaCard({ media, compact = false }: { media: Media; compact?: boolean
       <p dir="ltr" className="font-fr text-left text-sm font-medium" style={{ color: "var(--dim)" }}>{media.author}</p>
       <div className="mt-2"><FrFaText t={media.why} block className="text-[16px] leading-relaxed" /></div>
       <div className="mt-3">
-        <p className="text-sm font-extrabold" style={{ color: "var(--dim)" }}>دنبال این‌ها بگرد:</p>
+        <H fa="دنبال این‌ها بگرد:" block className="text-sm font-extrabold"><span style={{ color: "var(--dim)" }}>Cherche ces mots :</span></H>
         <ul className="mt-1.5 flex flex-wrap gap-1.5" dir="ltr">
           {media.targets.map((t) => (
             <li key={t} className="font-fr rounded-full px-3 py-1 text-[15px] font-semibold" style={{ background: "var(--sand)" }}>{t}</li>
@@ -2158,7 +2409,7 @@ function MediaCard({ media, compact = false }: { media: Media; compact?: boolean
       <a href={media.url} target="_blank" rel="noreferrer"
         className="mt-4 inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-extrabold text-white"
         style={{ background: "var(--ink)", color: "var(--bg)" }}>
-        بازکردن در منبع رسمی <Icon name="next" size={16} />
+        <span data-fa="بازکردن در منبع رسمی">Ouvrir la source</span> <Icon name="next" size={16} />
       </a>
     </article>
   );
@@ -2222,7 +2473,7 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 pb-20 sm:px-6">
       <button type="button" onClick={onBack} className="mt-4 flex items-center gap-1 font-extrabold" style={{ color: "var(--teal-dark)" }}>
-        <Icon name="back" size={18} /> برگشت به واحد {faNum(content.n)}
+        <Icon name="back" size={18} /> <span data-fa={`برگشت به واحد ${content.n}`}>Retour à l'unité {content.n}</span>
       </button>
 
       <header className="ruled mt-3 rounded-3xl border p-5 sm:p-8" style={{ borderColor: "var(--border)", background: unit.tint }}>
@@ -2232,20 +2483,19 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
               Unité {content.n} · {unit.title} · Leçon {lesson.num}
             </p>
             <h2 className="font-display mt-1 text-4xl font-black leading-tight sm:text-5xl">{lesson.title}</h2>
-            <p dir="rtl" className="mt-1 text-right text-lg font-bold" style={{ color: "var(--dim)" }}>{lesson.fa}</p>
           </div>
           <span className="font-display text-7xl font-black leading-none sm:text-8xl" style={{ color: unit.color, opacity: 0.35 }} aria-hidden="true">
             {lesson.num.split(".")[1]}
           </span>
         </div>
         <p className="mt-3 flex flex-wrap gap-2 text-sm font-bold" style={{ color: "var(--dim)" }}>
-          <span className="rounded-full px-3 py-1" style={{ background: "var(--surface)" }}>حدود {faNum(lesson.minutes)} دقیقه</span>
-          <span className="rounded-full px-3 py-1" style={{ background: "var(--surface)" }}>متن درس فرانسوی است؛ نگه دار تا فارسی‌اش بیاید</span>
-          {done && <span className="rounded-full px-3 py-1 text-white" style={{ background: "var(--teal)" }}>تمام‌شده</span>}
+          <span data-fa={`حدود ${lesson.minutes} دقیقه`} className="rounded-full px-3 py-1" style={{ background: "var(--surface)" }}>{lesson.minutes} minutes</span>
+          <span data-fa="متن درس فرانسوی است؛ نگه دار تا فارسی‌اش بیاید" className="rounded-full px-3 py-1" style={{ background: "var(--surface)" }}>Appuie longtemps pour voir le persan.</span>
+          {done && <span data-fa="تمام‌شده" className="rounded-full px-3 py-1 text-white" style={{ background: "var(--teal-bg)" }}>Terminé</span>}
         </p>
       </header>
 
-      <nav aria-label="مراحل درس" className="sticky top-2 z-30 mt-4 overflow-x-auto rounded-2xl border px-2 py-2 shadow-sm"
+      <nav aria-label="Les étapes de la leçon" className="sticky top-2 z-30 mt-4 overflow-x-auto rounded-2xl border px-2 py-2 shadow-sm"
         style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
         <ol className="flex min-w-max items-center gap-1">
           {STEPS.map((s, i) => (
@@ -2253,9 +2503,9 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
               <button type="button" onClick={() => goStep(s.id)} aria-current={activeStep === s.id ? "step" : undefined}
                 className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-extrabold"
                 style={activeStep === s.id
-                  ? { background: "var(--teal)", color: "#fff" }
+                  ? { background: "var(--teal-bg)", color: "#fff" }
                   : { color: "var(--dim)" }}>
-                <span className="font-code text-xs" dir="ltr">{i + 1}</span> {s.fa}
+                <span className="font-code text-xs" dir="ltr">{i + 1}</span> <span data-fa={s.fa}>{s.fr}</span>
               </button>
               {i < STEPS.length - 1 && <span className="mx-0.5 h-px w-3" style={{ background: "var(--border)" }} aria-hidden="true" />}
             </li>
@@ -2269,7 +2519,7 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
             {lesson.objectifs.map((o, i) => (
               <li key={o.fr} className="flex items-start gap-3">
                 <span className="font-display grid h-9 w-9 shrink-0 place-items-center rounded-full text-lg font-black text-white"
-                  style={{ background: "var(--mustard)", color: "#1D2731" }} aria-hidden="true">{i + 1}</span>
+                  style={{ background: "#FFD54D", color: "#17172B" }} aria-hidden="true">{i + 1}</span>
                 <FrFaText t={o} className="pt-1 text-[19px] font-medium" />
               </li>
             ))}
@@ -2283,20 +2533,20 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
         <Section id="step-vocabulaire" kicker="Vocabulaire en images" title="Les mots de la leçon" fa="واژگان تصویری و فلش‌کارت">
           <VocabGrid vocab={lesson.vocab} />
           <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold" style={{ color: "var(--dim)" }}>
-            <span className="flex items-center gap-1.5"><GenderMark a="le" /> مذکر</span>
-            <span className="flex items-center gap-1.5"><GenderMark a="la" /> مؤنث</span>
-            <span className="flex items-center gap-1.5"><GenderMark a="l'" /> قبل از حرف صدادار</span>
-            <span>روی جملهٔ نمونه نگه دار تا معنی‌اش بیاید.</span>
+            <span className="flex items-center gap-1.5"><GenderMark a="le" /> <span data-fa="مذکر">masculin</span></span>
+            <span className="flex items-center gap-1.5"><GenderMark a="la" /> <span data-fa="مؤنث">féminin</span></span>
+            <span className="flex items-center gap-1.5"><GenderMark a="l'" /> <span data-fa="قبل از حرف صدادار">avant une voyelle</span></span>
+            <H fa="روی جملهٔ نمونه نگه دار تا معنی‌اش بیاید.">Appuie longtemps pour voir le persan.</H>
           </p>
           <div className="mt-6 border-t-2 border-dashed pt-5" style={{ borderColor: "var(--border)" }}>
             <Flashcards
               items={lesson.vocab.map((item) => ({ id: `core-${lesson.id}-${item.w}`, v: item }))}
-              strength={learner.strength} onRate={onRate} titleFa="تمرین فلش‌کارت همین درس" />
+              strength={learner.strength} onRate={onRate} title="Les cartes de la leçon" titleFa="تمرین فلش‌کارت همین درس" />
           </div>
         </Section>
 
         <Section id="step-grammaire" kicker="Grammaire" title={lesson.grammar.title.fr} fa={`گرامر: ${lesson.grammar.title.fa}`}>
-          {UNIT0_GRAMMAR[lesson.id]
+          {upgradedPoints(lesson.id).length > 0
             ? <UpgradedGrammarBlock lesson={lesson} onOpenMap={onOpenMap} />
             : (<>
                 <MapLinkBanner lessonId={lesson.id} onOpenMap={onOpenMap} />
@@ -2321,11 +2571,11 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
         </Section>
 
         <Section id="step-bilan" kicker="Bilan" title="Je vérifie" fa="جمع‌بندی و آزمون خروج" tint="var(--sage)">
-          <p className="font-bold" style={{ color: "var(--dim)" }}>بدون کمک جواب بده؛ این آزمون خروج درس است.</p>
+          <H fa="بدون کمک جواب بده؛ این آزمون خروج درس است." block className="font-bold"><span style={{ color: "var(--dim)" }}>Réponds sans aide.</span></H>
           <div className="mt-4 space-y-3">
             {lesson.bilan.map((q, i) => (
               <fieldset key={q.q.fr} className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-                <legend className="sr-only">{q.q.fa}</legend>
+                <legend className="sr-only">{q.q.fr}</legend>
                 <FrFaText t={q.q} block className="text-[17px] font-medium" />
                 <div className="mt-3 grid gap-2" dir="ltr">
                   {q.options.map((opt, j) => {
@@ -2337,7 +2587,8 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
                         className="font-fr rounded-xl border-2 px-4 py-2.5 text-left text-[17px] font-medium"
                         style={{
                           borderColor: bilanAnswers[i] !== null && right ? "var(--teal)" : picked ? "var(--coral)" : "var(--border)",
-                          background: bilanAnswers[i] !== null && right ? "var(--sage)" : picked ? "var(--rose)" : "var(--surface)",
+                          background: bilanAnswers[i] !== null && right ? "var(--ok-bg)" : picked ? "var(--bad-bg)" : "var(--surface)",
+                          color: bilanAnswers[i] !== null && right ? "var(--ok-fg)" : picked ? "var(--bad-fg)" : "var(--text)",
                         }}>
                         {opt}
                       </button>
@@ -2349,9 +2600,11 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
           </div>
           {bilanDone && (
             <p role="status" className="mt-4 text-lg font-extrabold" style={{ color: bilanScore === lesson.bilan.length ? "var(--teal)" : "var(--coral)" }}>
-              {bilanScore === lesson.bilan.length
-                ? "هر سه درست! آمادهٔ درس بعدی هستی."
-                : `${faNum(bilanScore)} از ${faNum(lesson.bilan.length)} درست شد؛ بخش‌های اشتباه را یک بار دیگر ببین.`}
+              <H fa={bilanScore === lesson.bilan.length ? "هر سه درست! آمادهٔ درس بعدی هستی." : `${bilanScore} از ${lesson.bilan.length} درست شد؛ بخش‌های اشتباه را یک بار دیگر ببین.`}>
+                {bilanScore === lesson.bilan.length
+                  ? "Trois sur trois ! Tu es prêt pour la prochaine leçon."
+                  : `${bilanScore}/${lesson.bilan.length} — regarde encore les erreurs.`}
+              </H>
             </p>
           )}
           <ul className="mt-5 space-y-2">
@@ -2367,31 +2620,31 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
           </ul>
           <div className="mt-6 flex flex-wrap gap-3">
             <button type="button" disabled={!bilanDone} onClick={() => onComplete(lesson.id)}
-              className="rounded-full px-6 py-3 text-lg font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal)" }}>
-              {done ? "درس تمام شده است" : "درس را تمام کردم"}
+              className="rounded-full px-6 py-3 text-lg font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal-bg)" }}>
+              {done ? "Leçon terminée" : "J'ai fini la leçon"}
             </button>
             {nextLesson && nextInSameUnit && (
               <button type="button" onClick={() => onNextLesson(nextLesson.id)}
                 className="rounded-full border-2 px-6 py-3 text-lg font-extrabold" style={{ borderColor: "var(--ink)" }}>
-                درس بعدی: <span dir="ltr" className="font-fr">{nextLesson.num} {nextLesson.title}</span>
+                <span data-fa="درس بعدی">Leçon suivante :</span> <span dir="ltr" className="font-fr">{nextLesson.num} {nextLesson.title}</span>
               </button>
             )}
             {nextLesson && !nextInSameUnit && (
               <>
                 <button type="button" onClick={onBack}
                   className="rounded-full border-2 px-6 py-3 text-lg font-extrabold" style={{ borderColor: "var(--ink)" }}>
-                  برگشت به واحد {faNum(content.n)}: پروژه و bilan
+                  <span data-fa={`برگشت به واحد ${content.n}: پروژه و bilan`}>Retour à l'unité {content.n} : projet et bilan</span>
                 </button>
                 <button type="button" onClick={() => onNextLesson(nextLesson.id)}
                   className="rounded-full border-2 px-6 py-3 text-lg font-extrabold" style={{ borderColor: "var(--ink)" }}>
-                  واحد بعدی، درس <span dir="ltr" className="font-fr">{nextLesson.num} {nextLesson.title}</span>
+                  <span data-fa="واحد بعدی">Unité suivante, leçon</span> <span dir="ltr" className="font-fr">{nextLesson.num} {nextLesson.title}</span>
                 </button>
               </>
             )}
             {!nextLesson && (
               <button type="button" onClick={onBack}
                 className="rounded-full border-2 px-6 py-3 text-lg font-extrabold" style={{ borderColor: "var(--ink)" }}>
-                برگشت به واحد {faNum(content.n)}: پروژه و bilan نهایی
+                <span data-fa={`برگشت به واحد ${content.n}: پروژه و bilan نهایی`}>Retour à l'unité {content.n} : projet et bilan final</span>
               </button>
             )}
           </div>
@@ -2411,39 +2664,41 @@ function DeckView({ content, unit, learner, onRate, onBack, ...slim }: {
   onBack: () => void;
 } & SlimProps) {
   const col = CITY[content.n]!;
-  const [group, setGroup] = useState<string>("همه");
-  const items = content.deck.filter((w) => group === "همه" || w.group === group)
+  const [group, setGroup] = useState<string>("__all__");
+  const items = content.deck.filter((w) => group === "__all__" || w.group === group)
     .map((w) => ({ id: w.id, v: w as Vocab }));
   const known = content.deck.filter((w) => (learner.strength[w.id] ?? 0) > 0).length;
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+    <main className="mx-auto w-full max-w-4xl px-4 pb-20 sm:px-6" style={{ color: "var(--ink)" }}>
       <SlimBar color={col.color} on={col.on} titleFr="Les mots" titleFa="واژه‌های واحد"
-        onBack={onBack} backLabel={`برگشت به واحد ${faNum(content.n)}`} slim={slim} />
+        onBack={onBack} backLabel={`Retour à l'unité ${content.n}`} slim={slim} />
       <header className="mt-4 rounded-[32px] p-5 shadow-lg sm:p-8" style={{ background: col.color, color: col.on }}>
         <p dir="ltr" className="font-baloo text-left text-lg font-bold">Unité {content.n} · {unit.title} · Cartes de vocabulaire</p>
         <h2 dir="ltr" className="font-baloo mt-1 text-left text-4xl font-extrabold sm:text-5xl">Les mots de l'unité</h2>
         <p className="mt-2 font-bold">
-          {faNum(content.deck.length)} واژهٔ گستردهٔ واحد {faNum(content.n)} ({content.deckFa})، گروه‌بندی‌شده. کلمه‌های ضعیف اول می‌آیند و همان‌ها در مرور برمی‌گردند.
-          تا حالا {faNum(known)} واژه را بلد بوده‌ای.
+          <H fa={`${content.deck.length} واژهٔ گستردهٔ واحد ${content.n} (${content.deckFa})، گروه‌بندی‌شده. کلمه‌های ضعیف اول می‌آیند و همان‌ها در مرور برمی‌گردند. تا حالا ${known} واژه را بلد بوده‌ای.`}>
+            {content.deck.length} mots pour l'unité {content.n}. Les mots difficiles viennent d'abord. Tu sais déjà {known} mots.
+          </H>
         </p>
       </header>
-      <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="گروه واژگان">
-        {["همه", ...content.deckGroups].map((g) => (
+      <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Groupes de mots">
+        {["__all__", ...content.deckGroups].map((g) => (
           <button key={g} type="button" onClick={() => setGroup(g)} aria-pressed={group === g}
             className="rounded-full border-2 px-4 py-2 font-extrabold"
             style={group === g
               ? { background: col.color, borderColor: col.color, color: col.on }
-              : { borderColor: "#E4E4F0", color: "#4A4A63", background: "#FFFFFF" }}>
-            {g === "همه" ? "همهٔ گروه‌ها" : <span dir="ltr" className="font-fr">{g}</span>}
+              : { borderColor: "var(--line)", color: "var(--dim)", background: "var(--card)" }}>
+            {g === "__all__" ? <span data-fa="همهٔ گروه‌ها">Tous les groupes</span> : <span dir="ltr" className="font-fr">{g}</span>}
           </button>
         ))}
       </div>
-      <section className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-6" style={{ borderColor: "#E4E4F0" }} aria-label="تمرین فلش‌کارت واحد">
+      <section className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-6" style={{ borderColor: "var(--line)" }} aria-label="Les cartes de l'unité">
         <Flashcards key={group} items={items} strength={learner.strength} onRate={onRate} character={slim.character}
-          titleFa={group === "همه" ? "همهٔ واژه‌های واحد" : `گروه ${group}`} />
+          title={group === "__all__" ? "Tous les mots de l'unité" : group}
+          titleFa={group === "__all__" ? "همهٔ واژه‌های واحد" : `گروه ${group}`} />
       </section>
-      <section className="mt-5" aria-label="فهرست واژه‌ها">
-        <h3 className="text-xl font-extrabold">همهٔ واژه‌ها در یک نگاه</h3>
+      <section className="mt-5" aria-label="Tous les mots">
+        <h3 className="text-xl font-extrabold"><H fa="همهٔ واژه‌ها در یک نگاه">Tous les mots</H></h3>
         <div className="mt-3"><VocabGrid vocab={content.deck} /></div>
       </section>
     </main>
@@ -2473,46 +2728,45 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
   const savedBilan = learner.unitBilan[String(content.n)];
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6" style={{ color: "var(--ink)" }}>
       <SlimBar color={col.color} on={col.on} titleFr={`Unité ${content.n} · ${unit.title}`} titleFa={unit.fa}
-        onBack={onBack} backLabel="برگشت به مسیر سفر" slim={slim} />
+        onBack={onBack} backLabel="Retour au voyage" slim={slim} />
       <header className="mt-4 overflow-hidden rounded-[32px] shadow-lg" style={{ background: col.color, color: col.on }}>
         <div className="flex items-start justify-between gap-4 p-5 sm:p-8" dir="ltr">
           <div className="text-left">
             <p className="font-baloo text-lg font-bold">Unité {content.n}</p>
             <h2 className="font-baloo mt-1 text-4xl font-extrabold leading-none sm:text-6xl">{unit.title}</h2>
-            <p dir="rtl" className="mt-1 text-right text-lg font-bold">{unit.fa}</p>
             <div className="mt-3 max-w-xl">
               <FrFaText t={unit.goal} className="text-[19px] font-medium" />
             </div>
           </div>
           <span className="font-baloo text-[110px] font-extrabold leading-none sm:text-[150px]" style={{ color: col.on, opacity: 0.28 }} aria-hidden="true">{content.n}</span>
         </div>
-        <div className="flex flex-wrap gap-2 px-5 pb-5 sm:px-8" dir="rtl">
-          <span className="rounded-full px-3 py-1 text-sm font-extrabold" style={{ background: "#FFFFFF", color: INK }}>{faNum(doneCount)} از {faNum(content.lessons.length)} درس تمام شده</span>
-          <span className="rounded-full px-3 py-1 text-sm font-extrabold" style={{ background: "#FFFFFF", color: INK }}>{faNum(known)} از {faNum(content.deck.length)} واژه بلدی</span>
+        <div className="flex flex-wrap gap-2 px-5 pb-5 sm:px-8">
+          <span data-fa={`${doneCount} از ${content.lessons.length} درس تمام شده`} className="rounded-full px-3 py-1 text-sm font-extrabold" style={{ background: "var(--card)", color: "var(--ink)" }}>{doneCount}/{content.lessons.length} leçons</span>
+          <span data-fa={`${known} از ${content.deck.length} واژه بلدی`} className="rounded-full px-3 py-1 text-sm font-extrabold" style={{ background: "var(--card)", color: "var(--ink)" }}>{known}/{content.deck.length} mots</span>
           {projetDone && (
-            <span className="rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: "var(--coral)" }}>پروژه انجام شده</span>
+            <span data-fa="پروژه انجام شده" className="rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: "var(--coral-bg)" }}>Projet fait</span>
           )}
           {savedBilan !== undefined && (
-            <span className="rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: "var(--teal)" }}>
-              bilan واحد: {faNum(savedBilan)} از {faNum(content.bilan.length)}
+            <span data-fa={`bilan واحد: ${savedBilan} از ${content.bilan.length}`} className="rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>
+              Bilan : {savedBilan}/{content.bilan.length}
             </span>
           )}
         </div>
       </header>
 
-      <section aria-label="درس‌های واحد" className="mt-6">
-        <h3 className="text-2xl font-extrabold">چهار درس واحد <span dir="ltr" className="font-fr text-base font-semibold" style={{ color: "var(--dim)" }}>4 leçons + projet + bilan</span></h3>
+      <section aria-label="Les leçons de l'unité" className="mt-6">
+        <h3 className="text-2xl font-extrabold"><H fa="چهار درس واحد">4 leçons + projet + bilan</H></h3>
         <ol className="mt-4 space-y-3">
           {content.lessons.map((lesson) => {
             const done = learner.done.includes(lesson.id);
             return (
               <li key={lesson.id}>
                 <button type="button" onClick={() => onOpenLesson(lesson.id)}
-                  aria-label={`درس ${lesson.num}: ${lesson.fa}${done ? "، تمام‌شده" : ""}`}
-                  className="flex w-full items-center gap-4 rounded-2xl border p-4 text-right sm:p-5"
-                  style={{ borderColor: done ? "#00A676" : "#E4E4F0", background: "#FFFFFF" }}>
+                  aria-label={`Leçon ${lesson.num} : ${lesson.title}${done ? ", terminée" : ""}`} data-fa={lesson.fa}
+                  className="flex w-full items-center gap-4 rounded-2xl border p-4 text-left sm:p-5"
+                  style={{ borderColor: done ? "#00A676" : "var(--line)", background: "var(--card)" }}>
                   <span className="font-baloo grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-2xl font-extrabold"
                     style={{ background: done ? "#00A676" : col.color, color: done ? "#FFFFFF" : col.on }} aria-hidden="true">
                     {done ? <Icon name="check" size={26} /> : lesson.num.split(".")[1]}
@@ -2521,8 +2775,8 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
                     <span dir="ltr" className="font-baloo block text-left text-2xl font-bold leading-tight">
                       <span className="font-code text-sm font-bold" style={{ color: "var(--dim)" }}>{lesson.num}</span> {lesson.title}
                     </span>
-                    <span className="mt-0.5 block font-bold" style={{ color: "var(--dim)" }}>
-                      {lesson.fa} · حدود {faNum(lesson.minutes)} دقیقه · گفت‌وگو، واژگان، گرامر، شنیدار، مینی‌ایستگاه
+                    <span data-fa={`${lesson.fa} · حدود ${lesson.minutes} دقیقه`} className="mt-0.5 block font-bold" style={{ color: "var(--dim)" }}>
+                      {lesson.minutes} minutes · dialogue, mots, grammaire, écoute
                     </span>
                   </span>
                   <Icon name="next" size={22} />
@@ -2533,42 +2787,41 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
         </ol>
       </section>
 
-      <section aria-label="فلش‌کارت‌های واحد" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: col.color }}>
+      <section aria-label="Les cartes de l'unité" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: col.color }}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-xl">
             <h3 dir="ltr" className="font-baloo text-left text-3xl font-bold">Les mots de l'unité</h3>
-            <p className="mt-1 font-bold" style={{ color: "var(--dim)" }}>
-              {faNum(content.deck.length)} فلش‌کارت گسترده‌تر از درس‌ها: {content.deckFa}. مرور بر اساس ضعف توست.
-            </p>
+            <H fa={`${content.deck.length} فلش‌کارت گسترده‌تر از درس‌ها: ${content.deckFa}. مرور بر اساس ضعف توست.`} block className="mt-1 font-bold">
+              <span style={{ color: "var(--dim)" }}>{content.deck.length} cartes. Les mots difficiles reviennent d'abord.</span>
+            </H>
           </div>
           <button type="button" onClick={onOpenDeck}
             className="flex items-center gap-2 rounded-full px-6 py-3 text-lg font-extrabold" style={{ background: col.color, color: col.on }}>
-            <Icon name="cards" size={20} /> تمرین فلش‌کارت
+            <Icon name="cards" size={20} /> <span data-fa="تمرین فلش‌کارت">Pratiquer les cartes</span>
           </button>
         </div>
       </section>
 
-      <section aria-label="مینی‌ایستگاه‌های واحد" className="mt-8">
-        <h3 className="text-2xl font-extrabold">مینی‌ایستگاه‌ها <span dir="ltr" className="font-fr text-base font-semibold" style={{ color: "var(--dim)" }}>musique · série · podcast · histoire</span></h3>
-        <p className="mt-1 font-bold" style={{ color: "var(--dim)" }}>سرگرمی، ولی وصل به همین درس‌ها؛ هر کدام مأموریت کوچک خودش را دارد.</p>
+      <section aria-label="Mini-stations" className="mt-8">
+        <h3 className="text-2xl font-extrabold"><H fa="مینی‌ایستگاه‌ها">Mini-stations</H> <span dir="ltr" className="font-fr text-base font-semibold" style={{ color: "var(--dim)" }}>musique · série · podcast · histoire</span></h3>
+        <H fa="سرگرمی، ولی وصل به همین درس‌ها؛ هر کدام مأموریت کوچک خودش را دارد." block className="mt-1 font-bold"><span style={{ color: "var(--dim)" }}>Du plaisir, avec une petite mission pour chaque leçon.</span></H>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {content.media.map((m) => <MediaCard key={m.title} media={m} />)}
         </div>
       </section>
 
-      <section aria-label="نکتهٔ فرهنگی" className="mt-8 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: "#E4E4F0" }}>
+      <section aria-label="Culture" className="mt-8 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: "var(--line)" }}>
         <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: "var(--coral)" }}>Culture</p>
         <h3 dir="ltr" className="font-baloo mt-1 text-left text-3xl font-bold">{content.culture.title.fr}</h3>
-        <p className="font-bold" style={{ color: "var(--dim)" }}>{content.culture.title.fa} — روی هر پاراگراف نگه دار تا فارسی‌اش بیاید.</p>
+        <H fa={`${content.culture.title.fa} — روی هر پاراگراف نگه دار تا فارسی‌اش بیاید.`} block className="font-bold"><span style={{ color: "var(--dim)" }}>Appuie longtemps pour voir le persan.</span></H>
         <div className="mt-4 space-y-3">
           {content.culture.body.map((p) => <FrFaText key={p.fr} t={p} block className="text-[18px] leading-relaxed" />)}
         </div>
       </section>
 
-      <section aria-label="پروژهٔ واحد" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: "#E4E4F0" }}>
+      <section aria-label="Projet de l'unité" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: "var(--line)" }}>
         <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: "var(--coral)" }}>Projet</p>
         <h3 dir="ltr" className="font-baloo mt-1 text-left text-3xl font-bold">{content.projet.title.fr}</h3>
-        <p className="font-bold" style={{ color: "var(--dim)" }}>{content.projet.title.fa}</p>
         <ol className="mt-4 space-y-3">
           {content.projet.steps.map((s, i) => (
             <li key={s.fr}>
@@ -2582,18 +2835,18 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
         </ol>
         <button type="button" onClick={() => onProjet(!projetDone)} aria-pressed={projetDone}
           className="mt-5 rounded-full px-6 py-3 font-extrabold text-white" style={{ background: projetDone ? "var(--teal)" : "var(--coral)" }}>
-          {projetDone ? "پروژه انجام شده است" : "پروژه را انجام دادم"}
+          {projetDone ? "Projet fait" : "Je l'ai fait"}
         </button>
       </section>
 
-      <section aria-label="آزمون پایانی واحد" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: col.color }}>
+      <section aria-label="Bilan de l'unité" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: col.color }}>
         <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: "var(--teal-dark)" }}>Bilan · DELF A1 style</p>
         <h3 dir="ltr" className="font-baloo mt-1 text-left text-3xl font-bold">Bilan de l'unité {content.n}</h3>
-        <p className="font-bold" style={{ color: "var(--dim)" }}>شش سؤال از هر چهار درس، بدون کمک.</p>
+        <H fa="شش سؤال از هر چهار درس، بدون کمک." block className="font-bold"><span style={{ color: "var(--dim)" }}>Six questions, sans aide.</span></H>
         <div className="mt-4 space-y-3">
           {content.bilan.map((q, i) => (
             <fieldset key={q.q.fr} className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-              <legend className="sr-only">{q.q.fa}</legend>
+              <legend className="sr-only">{q.q.fr}</legend>
               <FrFaText t={q.q} block className="text-[17px] font-medium" />
               <div className="mt-3 grid gap-2 sm:grid-cols-3" dir="ltr">
                 {q.options.map((opt, j) => {
@@ -2605,7 +2858,8 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
                       className="font-fr rounded-xl border-2 px-4 py-2.5 text-left text-[16px] font-medium"
                       style={{
                         borderColor: answers[i] !== null && right ? "var(--teal)" : picked ? "var(--coral)" : "var(--border)",
-                        background: answers[i] !== null && right ? "var(--sage)" : picked ? "var(--rose)" : "var(--surface)",
+                        background: answers[i] !== null && right ? "var(--ok-bg)" : picked ? "var(--bad-bg)" : "var(--surface)",
+                        color: answers[i] !== null && right ? "var(--ok-fg)" : picked ? "var(--bad-fg)" : "var(--text)",
                       }}>
                       {opt}
                     </button>
@@ -2613,9 +2867,7 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
                 })}
               </div>
               {answers[i] !== null && (
-                <p role="status" className="mt-2 font-bold" style={{ color: answers[i] === q.answer ? "var(--teal)" : "var(--coral)" }}>
-                  {answers[i] === q.answer ? "درست است! " : "نه دقیقاً. "}{q.why}
-                </p>
+                <WhyFeedback ok={answers[i] === q.answer} whyFa={q.why} />
               )}
             </fieldset>
           ))}
@@ -2623,12 +2875,14 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
         {allAnswered && (
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <p role="status" className="text-lg font-extrabold">
-              نتیجه: {faNum(score)} از {faNum(content.bilan.length)}
-              {score === content.bilan.length ? (content.n === 10 ? " — بی‌نقص! آمادهٔ DELF A1 هستی." : ` — بی‌نقص! واحد ${faNum(content.n + 1)} منتظر توست.`) : score >= 4 ? " — خیلی خوب؛ اشتباه‌ها را مرور کن." : " — درس‌های مربوط را یک بار دیگر ببین."}
+              <H fa={`نتیجه: ${score} از ${content.bilan.length}`}>
+                Résultat : {score}/{content.bilan.length}
+                {score === content.bilan.length ? (content.n === 10 ? " — parfait ! Tu es prêt pour le DELF A1." : ` — parfait ! L'unité ${content.n + 1} t'attend.`) : score >= 4 ? " — très bien ; regarde tes erreurs." : " — regarde encore les leçons."}
+              </H>
             </p>
             <button type="button" onClick={() => onUnitBilan(score)}
-              className="rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal)" }}>
-              ثبت نتیجه
+              className="rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal-bg)" }}>
+              <span data-fa="ثبت نتیجه">Enregistrer le résultat</span>
             </button>
           </div>
         )}
@@ -2839,7 +3093,7 @@ function IntroScene({ color, variant, character, mood, kicker, title, subtitle, 
     <div className="overflow-hidden rounded-[32px] shadow-lg" style={{ background: color }}>
       <div className="relative">
         <svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" className="block h-[248px] w-full sm:h-[340px]"
-          role="img" aria-label={variant === "classroom" ? "تصویر کلاس درس با تخته و پنجره" : "تصویر شهر این واحد"}>
+          role="img" aria-label={variant === "classroom" ? "La classe" : "La ville de cette unité"}>
           {variant === "classroom" ? (<>
             <rect width="800" height="400" fill={color} />
             <rect y="318" width="800" height="82" fill="#17172B" opacity="0.22" />
@@ -2887,7 +3141,7 @@ function IntroScene({ color, variant, character, mood, kicker, title, subtitle, 
             <path d="M574 284 l12 34 M612 284 l6 34 M650 284 v34 M688 284 l-8 34" stroke="#FFFFFF" strokeWidth="7" />
           </>)}
         </svg>
-        <p dir="ltr" className="font-baloo absolute left-4 top-4 rounded-full bg-white px-4 py-1.5 text-[15px] font-extrabold shadow" style={{ color: INK }}>
+        <p dir="ltr" className="font-baloo absolute left-4 top-4 rounded-full bg-white px-4 py-1.5 text-[15px] font-extrabold shadow" style={{ color: "var(--ink)" }}>
           {kicker}
         </p>
         <div className="absolute bottom-0 left-3 sm:left-8" aria-hidden="true">
@@ -2896,31 +3150,11 @@ function IntroScene({ color, variant, character, mood, kicker, title, subtitle, 
           </span>
         </div>
       </div>
-      <div className="relative mx-4 -mt-8 mb-5 rounded-[26px] bg-white p-5 shadow-lg sm:mx-6" style={{ color: INK }}>
+      <div className="relative mx-4 -mt-8 mb-5 rounded-[26px] bg-white p-5 shadow-lg sm:mx-6" style={{ color: "var(--ink)" }}>
         <h2 dir="ltr" className="font-baloo text-left text-4xl font-extrabold leading-tight sm:text-5xl">{title}</h2>
-        <p className="mt-1 text-lg font-extrabold" style={{ color: "#4A4A63" }}>{subtitle}</p>
-        <p dir="ltr" className="font-baloo mt-3 text-left text-2xl font-bold" style={{ color }}>« {quote} »</p>
-        <p className="font-bold" style={{ color: "#4A4A63" }}>{quoteFa}</p>
+        <p className="mt-1 text-lg font-extrabold" style={{ color: "var(--dim)" }} data-fa={quoteFa}>{subtitle}</p>
+        <p dir="ltr" className="font-baloo mt-3 text-left text-2xl font-bold" style={{ color }} data-fa={quoteFa}>« {quote} »</p>
       </div>
-    </div>
-  );
-}
-
-function Suitcase({ count, total, bounce }: { count: number; total: number; bounce: boolean }) {
-  return (
-    <div className={`flex items-center gap-2.5 ${bounce ? "case-bounce" : ""}`} role="status"
-      aria-label={`چمدان: ${faNum(count)} از ${faNum(total)} کارت جمع شده`}>
-      <svg width="52" height="44" viewBox="0 0 52 44" aria-hidden="true">
-        <rect x="18" y="2" width="16" height="10" rx="5" fill="none" stroke={INK} strokeWidth="3.5" />
-        <rect x="4" y="11" width="44" height="30" rx="8" fill="#FFB000" />
-        <rect x="4" y="23" width="44" height="5" fill={INK} opacity="0.18" />
-        <rect x="22" y="20" width="8" height="11" rx="2.5" fill={INK} />
-        <circle cx="13" cy="18" r="3" fill="#FF5A4E" />
-        <circle cx="39" cy="34" r="3" fill="#3D5AFE" />
-      </svg>
-      <p className="font-extrabold" style={{ color: INK }}>
-        چمدان <span dir="ltr" className="font-baloo">{count}/{total}</span>
-      </p>
     </div>
   );
 }
@@ -2982,24 +3216,27 @@ function ChooseScreen({ current, onPick, onCancel }: {
   const [sel, setSel] = useState<CharId>((current as CharId) ?? "sara");
   const c = charOf(sel);
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 pb-36 pt-6 sm:px-6" style={{ color: INK }}>
+    <main className="mx-auto w-full max-w-3xl px-4 pb-36 pt-6 sm:px-6" style={{ color: "var(--ink)" }}>
       <p dir="ltr" className="font-baloo text-left text-lg font-bold" style={{ color: "#3D5AFE" }}>Ligne A1 · le voyage</p>
       <h2 dir="ltr" className="font-baloo mt-1 text-left text-5xl font-extrabold leading-tight">
         Choisis ton voyageur&nbsp;!
       </h2>
-      <p className="mt-2 text-lg font-bold" style={{ color: "#4A4A63" }}>
-        مسافرت را انتخاب کن؛ در همهٔ شهرهای فرانسه با تو سفر می‌کند. بعداً هم می‌توانی عوضش کنی.
+      <H fa="مسافرت را انتخاب کن؛ در همهٔ شهرهای فرانسه با تو سفر می‌کند. بعداً هم می‌توانی عوضش کنی." block className="mt-2 text-lg font-bold">
+        <span style={{ color: "var(--dim)" }}>Il voyage avec toi dans toutes les villes. Tu peux changer après.</span>
+      </H>
+      <p className="mt-3 inline-block rounded-full px-4 py-2 font-extrabold" style={{ background: "var(--soft)", color: "var(--ink)" }}>
+        <H fa="برای دیدن معنی فارسی، روی هر متن یا دکمه نگه دار.">Appuie longtemps pour voir le persan.</H>
       </p>
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4" role="radiogroup" aria-label="انتخاب مسافر">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4" role="radiogroup" aria-label="Choisis ton voyageur">
         {CHARACTERS.map((ch) => {
           const active = sel === ch.id;
           return (
             <button key={ch.id} type="button" role="radio" aria-checked={active}
-              aria-label={`${ch.name}، ${ch.fa}${ch.gender === "f" ? "، مسافر دختر" : "، مسافر پسر"}`}
+              aria-label={`${ch.name}, ${ch.gender === "f" ? "voyageuse" : "voyageur"}`} data-fa={`${ch.fa}، ${ch.gender === "f" ? "مسافر دختر" : "مسافر پسر"}`}
               onClick={() => setSel(ch.id)}
               className="rounded-[28px] border-4 bg-white p-4 text-center transition-transform"
               style={{
-                borderColor: active ? ch.top : "#E4E4F0",
+                borderColor: active ? ch.top : "var(--line)",
                 boxShadow: active ? `0 14px 30px ${ch.top}44` : "0 4px 14px rgba(23,23,43,0.07)",
                 transform: active ? "scale(1.02)" : undefined,
               }}>
@@ -3007,8 +3244,8 @@ function ChooseScreen({ current, onPick, onCancel }: {
                 <Traveller id={ch.id} mood="hello" size={92} />
               </span>
               <span dir="ltr" className="font-baloo mt-2 block text-3xl font-extrabold">{ch.name}</span>
-              <span className="block font-extrabold" style={{ color: "#4A4A63" }}>
-                {ch.fa} · {ch.gender === "f" ? "مسافر دختر" : "مسافر پسر"}
+              <span data-fa={`${ch.fa} · ${ch.gender === "f" ? "مسافر دختر" : "مسافر پسر"}`} className="block font-extrabold" style={{ color: "var(--dim)" }}>
+                {ch.gender === "f" ? "Voyageuse" : "Voyageur"}
               </span>
               <span className="mt-2 flex items-end justify-center gap-1" aria-hidden="true">
                 {(["hello", "thinking", "happy", "oops"] as Mood[]).map((m) => (
@@ -3022,23 +3259,20 @@ function ChooseScreen({ current, onPick, onCancel }: {
       <p dir="ltr" className="font-baloo mt-6 text-center text-2xl font-bold">
         « Bonjour ! Je suis {c.name}. Je suis {readyFr(sel)} ! »
       </p>
-      <p className="mt-1 text-center font-bold" style={{ color: "#4A4A63" }}>
-        سلام! من {c.fa} هستم و آمادهٔ سفرم.
-      </p>
       <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-safe pt-3"
-        style={{ background: "linear-gradient(to top, #FFFFFF 78%, transparent)" }}>
+        style={{ background: "linear-gradient(to top, var(--page) 78%, transparent)" }}>
         <div className="mx-auto flex w-full max-w-3xl gap-3">
           {onCancel && (
             <button type="button" onClick={onCancel}
               className="rounded-full border-[3px] px-6 py-4 text-lg font-extrabold"
-              style={{ borderColor: INK, color: INK, background: "#FFFFFF" }}>
-              برگشت
+              style={{ borderColor: "var(--ink)", color: "var(--ink)", background: "var(--card)" }}>
+              <span data-fa="برگشت">Retour</span>
             </button>
           )}
           <button type="button" onClick={() => onPick(sel)}
             className="font-baloo flex-1 rounded-full px-6 py-4 text-2xl font-extrabold shadow-lg"
             style={{ background: c.top, color: c.id === "sara" || c.id === "lina" ? INK : "#FFFFFF" }}>
-            با {c.fa} شروع کن
+            <span data-fa={`با ${c.fa} شروع کن`}>On y va, {c.name} !</span>
           </button>
         </div>
       </div>
@@ -3047,12 +3281,10 @@ function ChooseScreen({ current, onPick, onCancel }: {
 }
 
 
-function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggleNight, onOpenUnit, onOpenLesson, onOpenMap, onOpenDeck, onChangeCharacter }: {
+function HomePath({ learner, character, streak, night, onToggleNight, onOpenUnit, onOpenLesson, onOpenMap, onOpenDeck, onChangeCharacter }: {
   learner: Learner;
   character: CharId;
   streak: number;
-  pin: boolean;
-  onTogglePin: () => void;
   night: boolean;
   onToggleNight: () => void;
   onOpenUnit: (n: number) => void;
@@ -3096,24 +3328,21 @@ function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggl
   }, [currentUnit]);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+    <main className="mx-auto w-full max-w-3xl px-4 pb-20 sm:px-6" style={{ color: "var(--ink)" }}>
       {/* slim home bar: mark · progress · menu (same pattern as lessons) */}
       <div className="sticky top-2 z-30 mt-2">
         <div className="relative flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-1.5 shadow-lg"
           style={{ background: city.color, color: city.on }}>
           <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            aria-label="Ligne A1، بالای صفحهٔ خانه"
+            aria-label="Ligne A1" data-fa="بالای صفحهٔ خانه"
             className="flex shrink-0 items-center rounded-full bg-white/20 px-3.5 py-2">
             <span dir="ltr" className="font-baloo text-lg font-extrabold">Ligne A1</span>
           </button>
           <div className="min-w-0 flex-1 text-center">
-            <p className="leading-tight" role="status"
-              aria-label={`${faNum(doneCount)} درس از ${faNum(ALL_LESSONS.length)} درس تمام شده است`}>
+            <p className="leading-tight" role="status" data-fa={`${doneCount} درس از ${ALL_LESSONS.length} درس تمام شده است`}
+              aria-label={`${doneCount} leçons sur ${ALL_LESSONS.length}`}>
               <span dir="ltr" className="font-baloo whitespace-nowrap text-[15px] font-extrabold min-[480px]:text-[19px]">
                 {doneCount}/{ALL_LESSONS.length} leçons
-              </span>
-              <span className="mr-1.5 whitespace-nowrap text-[11px] font-bold opacity-90 min-[480px]:text-[13px]">
-                {faNum(doneCount)} از {faNum(ALL_LESSONS.length)} درس
               </span>
             </p>
             <span className="mx-auto mt-1 block h-2 w-32 overflow-hidden rounded-full bg-white/35" aria-hidden="true">
@@ -3125,53 +3354,45 @@ function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggl
             <Traveller id={character} mood="hello" size={30} />
           </span>
           <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)}
-            aria-haspopup="menu" aria-expanded={menuOpen} aria-label="منوی خانه"
+            aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Menu" data-fa="منوی خانه"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white font-extrabold shadow"
-            style={{ color: INK }}>
+            style={{ color: "var(--ink)" }}>
             <Icon name={menuOpen ? "x" : "menu"} size={22} strokeWidth={2.4} />
           </button>
           {menuOpen && (
             <>
-              <button type="button" aria-label="بستن منو" onClick={closeMenu}
+              <button type="button" aria-label="Fermer le menu" onClick={closeMenu}
                 className="fixed inset-0 z-[-1] cursor-default" tabIndex={-1} />
-              <div role="menu" aria-label="منوی خانه"
+              <div role="menu" aria-label="Menu"
                 onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); closeMenu(); } }}
                 className="menu-in absolute left-0 top-[calc(100%+10px)] z-40 w-[min(320px,88vw)] overflow-hidden rounded-[26px] border-[3px] bg-white shadow-2xl"
-                style={{ borderColor: "#E4E4F0", color: INK }}>
-                <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "#4A4A63" }}>
-                  <span>{faNum(doneCount)} درس از {faNum(ALL_LESSONS.length)} درس تمام شده است</span>
-                  <span>{faNum(streak)} روز پیاپی</span>
+                style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+                <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "var(--dim)" }}>
+                  <span data-fa={`${doneCount} درس از ${ALL_LESSONS.length} درس تمام شده است`}>{doneCount}/{ALL_LESSONS.length} leçons</span>
+                  <span data-fa={`${streak} روز پیاپی`}>{streak} jours</span>
                 </p>
                 <div className="p-2">
                   <button ref={firstMenuRef} type="button" role="menuitem"
                     onClick={() => { setMenuOpen(false); onOpenMap(); }}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="pinIcon" size={20} /> نقشهٔ گرامر <span dir="ltr" className="font-baloo text-sm">Carte de grammaire</span>
-                  </button>
-                  <button type="button" role="menuitemcheckbox" aria-checked={pin} onClick={onTogglePin}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="pinIcon" size={20} />
-                    <span className="flex-1">ترجمهٔ فارسی همیشه نشان داده شود</span>
-                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: pin ? "#00A676" : "#B9B9CC" }}>
-                      {pin ? "روشن" : "خاموش"}
-                    </span>
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                    <Icon name="pinIcon" size={20} /> <span data-fa="نقشهٔ گرامر">Carte de grammaire</span>
                   </button>
                   <button type="button" role="menuitemcheckbox" aria-checked={night} onClick={onToggleNight}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
                     <Icon name={night ? "sun" : "moon"} size={20} />
-                    <span className="flex-1">حالت شب</span>
-                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: night ? "#00A676" : "#B9B9CC" }}>
-                      {night ? "روشن" : "خاموش"}
+                    <span className="flex-1" data-fa="حالت شب">Mode nuit</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm font-extrabold" style={{ background: night ? "#00A676" : "var(--line)", color: night ? "#FFFFFF" : "var(--ink)" }}>
+                      {night ? "On" : "Off"}
                     </span>
                   </button>
                   <button type="button" role="menuitem"
                     onClick={() => { setMenuOpen(false); onChangeCharacter(); }}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="swap" size={20} /> تغییر مسافر ({c.fa})
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                    <Icon name="swap" size={20} /> <span data-fa={`تغییر مسافر (${c.fa})`}>Changer de voyageur ({c.name})</span>
                   </button>
                 </div>
-                <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "#E4E4F0", color: "#4A4A63" }}>
-                  راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید.
+                <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "var(--line)", color: "var(--dim)" }}>
+                  <H fa="راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید.">Appuie longtemps pour voir le persan.</H>
                 </p>
               </div>
             </>
@@ -3187,10 +3408,9 @@ function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggl
             <h2 dir="ltr" className="font-baloo mt-1 text-left text-4xl font-extrabold leading-tight sm:text-5xl">
               Bonjour, {c.name}&nbsp;!
             </h2>
-            <p className="mt-1.5 font-extrabold">{c.fa} آمادهٔ ادامهٔ سفر است.</p>
-            <p className="font-bold opacity-95">
-              تا حالا {faNum(doneCount)} درس از {faNum(ALL_LESSONS.length)} درس تمام شده است
-              {streak > 0 ? ` · ${faNum(streak)} روز پیاپی` : ""}.
+            <p className="mt-1.5 font-extrabold" data-fa={`${c.fa} آمادهٔ ادامهٔ سفر است.`}>{c.name} est {c.gender === "f" ? "prête" : "prêt"} !</p>
+            <p className="font-bold opacity-95" data-fa={`تا حالا ${doneCount} درس از ${ALL_LESSONS.length} درس تمام شده است${streak > 0 ? ` · ${streak} روز پیاپی` : ""}.`}>
+              {doneCount}/{ALL_LESSONS.length} leçons{streak > 0 ? ` · ${streak} jours` : ""}
             </p>
           </div>
           <div className="traveller-bob shrink-0 rounded-[24px] bg-white/90 px-2 pt-2">
@@ -3199,41 +3419,45 @@ function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggl
         </div>
         <button type="button" onClick={() => onOpenLesson(nextEntry.lesson.id)}
           className="font-baloo mt-5 w-full rounded-full bg-white px-6 py-4 text-2xl font-extrabold shadow-md"
-          style={{ color: INK }}>
-          {doneCount === 0
-            ? `شروع سفر: درس ${nextEntry.lesson.num}`
-            : doneCount >= ALL_LESSONS.length
-              ? "سفر تمام شد؛ مرور کن"
-              : `ادامه: درس ${nextEntry.lesson.num} — ${nextEntry.lesson.fa}`}
+          style={{ color: "var(--ink)" }}>
+          <span data-fa={doneCount === 0 ? `شروع سفر: درس ${nextEntry.lesson.num}` : doneCount >= ALL_LESSONS.length ? "سفر تمام شد؛ مرور کن" : `ادامه: درس ${nextEntry.lesson.num} — ${nextEntry.lesson.fa}`}>
+            {doneCount === 0
+              ? `On y va, ${c.name} ! Leçon ${nextEntry.lesson.num}`
+              : doneCount >= ALL_LESSONS.length
+                ? "Voyage terminé ! Révise encore."
+                : `Continuer : leçon ${nextEntry.lesson.num} — ${nextEntry.lesson.title}`}
+          </span>
         </button>
       </header>
 
       <div className="mt-4 flex flex-wrap gap-2.5">
         <button type="button" onClick={onOpenMap}
           className="flex flex-1 items-center justify-center gap-2 rounded-full border-[3px] bg-white px-5 py-3 text-lg font-extrabold"
-          style={{ borderColor: INK, color: INK }}>
-          <Icon name="map" size={20} /> نقشهٔ گرامر
-          <span dir="ltr" className="font-baloo text-base">Carte de grammaire</span>
+          style={{ borderColor: "var(--ink)", color: "var(--ink)" }}>
+          <Icon name="map" size={20} /> <span data-fa="نقشهٔ گرامر">Carte de grammaire</span>
         </button>
         <button type="button" onClick={onChangeCharacter}
-          aria-label={`تغییر مسافر؛ مسافر فعلی ${c.fa}`}
+          aria-label={`Changer de voyageur (${c.name})`} data-fa={`تغییر مسافر؛ مسافر فعلی ${c.fa}`}
           className="flex items-center justify-center gap-2 rounded-full border-[3px] bg-white px-5 py-3 text-lg font-extrabold"
-          style={{ borderColor: INK, color: INK }}>
-          <Traveller id={character} mood="happy" size={26} /> تغییر مسافر
+          style={{ borderColor: "var(--ink)", color: "var(--ink)" }}>
+          <Traveller id={character} mood="happy" size={26} /> <span data-fa="تغییر مسافر">Changer</span>
         </button>
       </div>
 
       <h3 className="mt-8 text-2xl font-extrabold">
-        مسیر سفر <span dir="ltr" className="font-baloo text-xl" style={{ color: "#4A4A63" }}>11 villes, 44 leçons</span>
+        <H fa="مسیر سفر">Le voyage</H> <span dir="ltr" className="font-baloo text-xl" style={{ color: "var(--dim)" }}>11 villes, 44 leçons</span>
       </h3>
-      <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
-        هر واحد یک شهر با رنگ خودش است. روی شهر بزن تا درس‌هایش باز شود؛ {c.fa} روی شهر فعلی ایستاده است.
+      <H fa={`هر واحد یک شهر با رنگ خودش است. روی شهر بزن تا درس‌هایش باز شود؛ ${c.fa} روی شهر فعلی ایستاده است.`} block className="mt-1 font-bold">
+        <span style={{ color: "var(--dim)" }}>Chaque unité est une ville. Touche une ville pour voir ses leçons. {c.name} est dans la ville actuelle.</span>
+      </H>
+      <p className="mt-3 inline-block rounded-full px-4 py-2 font-extrabold" style={{ background: "var(--soft)", color: "var(--ink)" }}>
+        <H fa="برای دیدن معنی فارسی، روی هر متن یا دکمه نگه دار.">Appuie longtemps pour voir le persan.</H>
       </p>
 
       <div ref={pathRef} className="relative mt-6">
         <svg className="absolute inset-0 h-full w-full" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
           <path d="M50 0 C 85 8, 15 16, 50 25 C 85 33, 15 41, 50 50 C 85 58, 15 66, 50 75 C 85 83, 15 91, 50 100"
-            fill="none" stroke="#C9C9E3" strokeWidth="1.6" strokeDasharray="3 2.4" vectorEffect="non-scaling-stroke" />
+            fill="none" stroke="var(--border)" strokeWidth="1.6" strokeDasharray="3 2.4" vectorEffect="non-scaling-stroke" />
         </svg>
         {pos && (
           <div className="path-traveller pointer-events-none absolute z-20" style={{ top: pos.top, left: pos.left }} aria-hidden="true">
@@ -3255,8 +3479,8 @@ function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggl
                 className={`flex ${onLeft ? "justify-start" : "justify-end"}`}>
                 <div className="w-[78%] max-w-md sm:w-[64%]">
                   <button type="button" onClick={() => onOpenUnit(unit.n)}
-                    aria-label={`شهر واحد ${faNum(unit.n)}: ${unit.title}، ${unit.fa}، ${faNum(unitDone)} از ${faNum(content.lessons.length)} درس تمام شده${isCurrent ? "، شهر فعلی" : ""}، بازکردن`}
-                    className="block w-full rounded-[28px] p-4 text-right shadow-md transition-transform hover:scale-[1.015] sm:p-5"
+                    aria-label={`Unité ${unit.n} : ${unit.title}, ${unitDone}/${content.lessons.length} leçons${isCurrent ? ", ville actuelle" : ""}`} data-fa={unit.fa}
+                    className="block w-full rounded-[28px] p-4 text-left shadow-md transition-transform hover:scale-[1.015] sm:p-5"
                     style={{ background: col.color, color: col.on }}>
                     <span className="flex items-center gap-3">
                       <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white shadow-inner" style={{ color: col.color }} aria-hidden="true">
@@ -3266,7 +3490,6 @@ function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggl
                         <span dir="ltr" className="font-baloo block text-left text-[26px] font-extrabold leading-tight">
                           {unit.n}. {unit.title}
                         </span>
-                        <span className="block font-extrabold">{unit.fa}</span>
                       </span>
                       {complete && (
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white" style={{ color: "#00A676" }} aria-hidden="true">
@@ -3281,16 +3504,16 @@ function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggl
                             style={{ background: learner.done.includes(l.id) ? "#FFFFFF" : "rgba(255,255,255,0.4)", border: "1.5px solid rgba(23,23,43,0.25)" }} />
                         ))}
                       </span>
-                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[13px] font-extrabold" style={{ color: INK }}>
-                        {complete ? "تمام‌شده" : isCurrent ? "شهر فعلی" : unitDone > 0 ? `${faNum(unitDone)} از ${faNum(content.lessons.length)} درس` : "در راه"}
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[13px] font-extrabold" style={{ color: "var(--ink)" }}>
+                        {complete ? "Terminé" : isCurrent ? "Ville actuelle" : unitDone > 0 ? `${unitDone}/${content.lessons.length} leçons` : "En route"}
                       </span>
                     </span>
                   </button>
                   <button type="button" onClick={() => onOpenDeck(unit.n)}
-                    aria-label={`فلش‌کارت‌های واحد ${faNum(unit.n)}`}
+                    aria-label={`Les cartes de l'unité ${unit.n}`} data-fa={`فلش‌کارت‌های واحد ${unit.n}`}
                     className="mt-1.5 flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-sm font-extrabold shadow-sm"
-                    style={{ color: INK, border: "2px solid #E4E4F0" }}>
-                    <Icon name="cards" size={16} /> فلش‌کارت‌ها · {faNum(content.deck.length)} واژه
+                    style={{ color: "var(--ink)", border: "2px solid var(--line)" }}>
+                    <Icon name="cards" size={16} /> <span data-fa="فلش‌کارت‌ها">Les cartes</span> · {content.deck.length} mots
                   </button>
                 </div>
               </li>
@@ -3298,9 +3521,9 @@ function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggl
           })}
         </ol>
       </div>
-      <p className="mt-8 text-center font-bold" style={{ color: "#4A4A63" }}>
-        جمعاً {faNum(TOTAL_DECK_WORDS)} فلش‌کارت در کل سفر · متن درس‌ها فرانسوی است؛ نگه دار تا فارسی‌اش بیاید.
-      </p>
+      <H fa={`جمعاً ${TOTAL_DECK_WORDS} فلش‌کارت در کل سفر · متن درس‌ها فرانسوی است؛ نگه دار تا فارسی‌اش بیاید.`} block className="mt-8 text-center font-bold">
+        <span style={{ color: "var(--dim)" }}>{TOTAL_DECK_WORDS} cartes dans tout le voyage.</span>
+      </H>
     </main>
   );
 }
@@ -3321,18 +3544,16 @@ type SceneVariant = "classroom" | "cafe" | "park" | "market" | "city" | "shop" |
 const UNIT_SCENE: SceneVariant[] = ["classroom", "cafe", "park", "market", "city", "shop", "home", "apartment", "health", "station", "office"];
 const CITY_UNITS = new Set<number>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
-function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, media, streak, pin, onTogglePin, night, onToggleNight,
+function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, media, streak, night, onToggleNight,
   onRate, onComplete, onBack, onHome, onNextLesson, onOpenMap, onChangeCharacter }: {
   lesson: Lesson;
   unitN: number;
   unitTitle: string;
-  nextLesson: { id: string; num: string; fa: string } | null;
+  nextLesson: { id: string; num: string; title: string; fa: string } | null;
   learner: Learner;
   character: CharId;
   media: Media;
   streak: number;
-  pin: boolean;
-  onTogglePin: () => void;
   night: boolean;
   onToggleNight: () => void;
   onRate: (id: string, known: boolean) => void;
@@ -3345,16 +3566,24 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
 }) {
   const c = charOf(character);
   const col = CITY[unitN]!;
-  const g = UNIT0_GRAMMAR[lesson.id];
+  const points = upgradedPoints(lesson.id);
   const og = lesson.grammar;
-  const mapPointId = g?.mapPointId ?? LESSON_MAP_POINT[lesson.id];
+  const mapPointId = points[0]?.mapPointId ?? LESSON_MAP_POINT[lesson.id];
+  /* workshop screens: per grammar point discover/explain/tables/mistakes,
+     then its exercises; rounds of at most 5 screens within each point */
+  const pointScreens = points.map((pt) => 4 + pt.exercises.length);
+  const workshopTotal = pointScreens.reduce((a, b) => a + b, 0);
+  const locate = (s: number) => {
+    let rest = s;
+    for (let i = 0; i < points.length; i++) {
+      if (rest < pointScreens[i]!) return { pointIdx: i, local: rest };
+      rest -= pointScreens[i]!;
+    }
+    return { pointIdx: Math.max(0, points.length - 1), local: 0 };
+  };
   const [step, setStep] = useState<CityStep>("arrive");
   const [sub, setSub] = useState(0);
-  const [discovered, setDiscovered] = useState(false);
-  const [collected, setCollected] = useState<string[]>([]);
-  const [flying, setFlying] = useState<string | null>(null);
-  const [flipped, setFlipped] = useState<string | null>(null);
-  const [caseBounce, setCaseBounce] = useState(false);
+  const [discoveredPts, setDiscoveredPts] = useState<Set<number>>(new Set());
   const [bilanAnswers, setBilanAnswers] = useState<(number | null)[]>(lesson.bilan.map(() => null));
   const [canDo, setCanDo] = useState<boolean[]>(lesson.canDo.map(() => false));
   const [stamped, setStamped] = useState(learner.done.includes(lesson.id));
@@ -3380,12 +3609,13 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
     arrive: 1,
     talk: 1,
     market: 2,
-    workshop: g ? 4 + g.exercises.length : 3 + og.exercises.length,
+    workshop: points.length ? workshopTotal : 3 + og.exercises.length,
     listen: 2,
     speak: 1,
     postcard: 2,
   };
-  const reviewCount = g ? g.review.length : 0;
+  const reviews = points.flatMap((pt) => pt.review);
+  const reviewCount = reviews.length;
   const stepIndex = CITY_STEPS.findIndex((s) => s.id === step);
   const go = (nextStep: CityStep, nextSub = 0) => {
     stopSpeech();
@@ -3424,10 +3654,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
   const restart = () => {
     stopSpeech();
     setMenuOpen(false);
-    setDiscovered(false);
-    setCollected([]);
-    setFlipped(null);
-    setFlying(null);
+    setDiscoveredPts(new Set());
     setBilanAnswers(lesson.bilan.map(() => null));
     setCanDo(lesson.canDo.map(() => false));
     setStamped(learner.done.includes(lesson.id));
@@ -3444,45 +3671,36 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
     : "thinking";
   const mood: Mood = answerMood ?? baseMood;
 
-  const collect = (w: string) => {
-    if (collected.includes(w) || flying) return;
-    reportMood("happy");
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) { setCollected((x) => [...x, w]); return; }
-    setFlying(w);
-    window.setTimeout(() => {
-      setCollected((x) => [...x, w]);
-      setFlying(null);
-      setCaseBounce(true);
-      window.setTimeout(() => setCaseBounce(false), 420);
-    }, 480);
-  };
-
-  const adaptedExercises = g ? g.exercises.map((ex) =>
-    ex.kind === "free" && lesson.id === "0-1" ? { ...ex, model: `${spelled(character)}. Café, élève.` } : ex) : [];
+  const adaptPointExercises = (pt: UpgradedGrammar) => pt.exercises.map((ex) =>
+    ex.kind === "free" && lesson.id === "0-1" ? { ...ex, model: `${spelled(character)}. Café, élève.` } : ex);
   const oldExercises = og.exercises.map((ex) => {
     if (ex.kind === "choice") return { ...ex, q: adaptFrFa(ex.q, character), options: ex.options.map((o) => adaptName(o, character)) };
     if (ex.kind === "fill") return { ...ex, q: adaptFrFa(ex.q, character), before: adaptName(ex.before, character), after: adaptName(ex.after, character) };
     return { ...ex, q: adaptFrFa(ex.q, character) };
   });
 
-  const round = g ? (sub < 4 ? 1 : sub < 9 ? 2 : 3) : (sub < 2 ? 1 : sub < 3 ? 2 : 3);
-  const roundStart = g ? (round === 1 ? 0 : round === 2 ? 4 : 9) : (round === 1 ? 0 : round === 2 ? 2 : 3);
-  const roundCount = g ? (round === 1 ? 4 : 5) : (round === 3 ? og.exercises.length : round === 1 ? 2 : 1);
+  const { pointIdx, local: localSub } = points.length ? locate(sub) : { pointIdx: 0, local: sub };
+  const round = points.length ? (localSub < 4 ? 1 : localSub < 9 ? 2 : 3) : (sub < 2 ? 1 : sub < 3 ? 2 : 3);
+  const roundStart = points.length ? (round === 1 ? 0 : round === 2 ? 4 : 9) : (round === 1 ? 0 : round === 2 ? 2 : 3);
+  const pointTotal = points.length ? pointScreens[pointIdx]! : 0;
+  const roundCount = points.length
+    ? Math.min(round === 1 ? 4 : 5, pointTotal - roundStart)
+    : (round === 3 ? og.exercises.length : round === 1 ? 2 : 1);
+  const roundPos = (points.length ? localSub : sub) - roundStart;
   const openMore = () => { setMenuOpen(false); setStep("workshop"); setMore(true); setMoreSub(0); setAnswerMood(null); window.scrollTo({ top: 0 }); };
   const oldWorkshopScreen = () => {
     if (sub === 0) {
       return (
         <div>
           <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>1 · Observe</p>
-          <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
-            این جمله‌ها از گفت‌وگوی همین درس‌اند؛ بخش زرد را نگاه کن و الگو را حدس بزن.
-          </p>
+          <H fa="این جمله‌ها از گفت‌وگوی همین درس‌اند؛ بخش زرد را نگاه کن و الگو را حدس بزن." block className="mt-1 font-bold">
+            <span style={{ color: "var(--dim)" }}>Ces phrases viennent du dialogue. Regarde la partie jaune et devine.</span>
+          </H>
           <ul className="mt-4 space-y-2.5" dir="ltr">
             {og.examples.map((e) => (
               <li key={e.fr} className="flex items-center gap-2 rounded-2xl px-4 py-3" style={{ background: `${col.color}1F` }}>
                 <div className="flex-1 text-[18px]"><HoldSentence fr={adaptName(e.fr, character)} fa={adaptName(e.fa, character)} mark={e.mark} /></div>
-                <AudioBtn text={adaptName(e.fr, character)} small label={`پخش ${e.fr}`} />
+                <AudioBtn text={adaptName(e.fr, character)} small label={`Écoute : ${e.fr}`} />
               </li>
             ))}
           </ul>
@@ -3493,15 +3711,15 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
       return (
         <div>
           <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>2 · Réfléchis</p>
-          <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+          <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "var(--line)" }}>
             <ChoiceExercise q={adaptFrFa(og.notice.q, character)}
               options={og.notice.options.map((o) => adaptName(o, character))}
               answer={og.notice.answer} why={og.notice.why}
-              onAnswered={() => setDiscovered(true)} />
+              onAnswered={() => setDiscoveredPts((s) => new Set(s).add(0))} />
           </div>
-          {!discovered && (
-            <p className="mt-3 text-center font-extrabold" style={{ color: "#4A4A63" }} role="status">
-              اول الگو را حدس بزن؛ بعد قاعده باز می‌شود.
+          {!discoveredPts.has(0) && (
+            <p className="mt-3 text-center font-extrabold" style={{ color: "var(--dim)" }} role="status">
+              <H fa="اول الگو را حدس بزن؛ بعد قاعده باز می‌شود.">Devine d'abord. Après, la règle s'ouvre.</H>
             </p>
           )}
         </div>
@@ -3525,10 +3743,10 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
                 {og.table.rows.map((row, ri) => (
                   <tr key={ri}>
                     {row.map((cell, ci) => (
-                      <td key={ci} className="border-b px-1.5 py-2 align-top" style={{ borderColor: "#E4E4F0" }}>
+                      <td key={ci} className="border-b px-1.5 py-2 align-top" style={{ borderColor: "var(--line)" }}>
                         <span className="flex flex-wrap items-center gap-1 break-words">
                           <span className={ci === 0 ? "font-bold" : ""}>{adaptName(cell, character)}</span>
-                          <AudioBtn text={adaptName(cell, character)} small label={`پخش ${cell}`} />
+                          <AudioBtn text={adaptName(cell, character)} small label={`Écoute : ${cell}`} />
                         </span>
                       </td>
                     ))}
@@ -3538,7 +3756,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
             </table>
           </div>
           {og.note && (
-            <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+            <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "var(--line)" }}>
               <FrFaText t={adaptFrFa(og.note, character)} block className="text-[16px] italic leading-relaxed" />
             </div>
           )}
@@ -3557,58 +3775,59 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
     );
   };
   const workshopScreen = () => {
-    if (!g) return oldWorkshopScreen();
+    if (!points.length) return oldWorkshopScreen();
+    const g = points[pointIdx]!;
     if (more) {
-      const review = g.review[moreSub]!;
+      const review = reviews[moreSub]!;
       return (
         <div>
           <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
             S'entraîner plus · {moreSub + 1}/{reviewCount}
           </p>
-          <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
-            تمرین بیشتر (اختیاری): مرور از درس‌های قبلی · <span dir="ltr" className="font-fr">Révision · {review.from}</span>
-          </p>
+          <H fa="تمرین بیشتر (اختیاری): مرور از درس‌های قبلی" block className="mt-1 font-bold">
+            <span style={{ color: "var(--dim)" }}>Révision · {review.from}</span>
+          </H>
           <div className="mt-4"><GExerciseView key={moreSub} ex={review.ex} /></div>
         </div>
       );
     }
-    if (sub === 0) {
+    if (localSub === 0) {
       return (
         <div>
+          {g.title && <FrFaText t={g.title} block className="font-baloo mb-1 text-2xl font-extrabold" />}
           <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>1 · Découvre</p>
-          <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
-            این چهار جمله از گفت‌وگوی همین درس‌اند؛ بخش زرد را نگاه کن و الگو را حدس بزن.
-          </p>
+          <H fa="این چهار جمله از گفت‌وگوی همین درس‌اند؛ بخش زرد را نگاه کن و الگو را حدس بزن." block className="mt-1 font-bold">
+            <span style={{ color: "var(--dim)" }}>Ces quatre phrases viennent du dialogue. Regarde la partie jaune et devine.</span>
+          </H>
           <ul className="mt-4 space-y-2.5" dir="ltr">
             {g.discover.sentences.map((s) => (
-              <li key={s.fr} className="flex items-center gap-2 rounded-2xl px-4 py-3" style={{ background: "#EEF1FF" }}>
+              <li key={s.fr} className="flex items-center gap-2 rounded-2xl px-4 py-3" style={{ background: "var(--soft)" }}>
                 <div className="flex-1 text-[18px]"><HoldSentence fr={s.fr} fa={s.fa} mark={s.mark} /></div>
-                <AudioBtn text={s.fr} small label={`پخش ${s.fr}`} />
+                <AudioBtn text={s.fr} small label={`Écoute : ${s.fr}`} />
               </li>
             ))}
           </ul>
-          <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+          <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "var(--line)" }}>
             <GChoice ex={{ kind: "choose", q: g.discover.spot.q, options: g.discover.spot.options, answer: g.discover.spot.answer, why: g.discover.spot.why }}
-              onAnswered={() => setDiscovered(true)} />
+              onAnswered={() => setDiscoveredPts((s) => new Set(s).add(pointIdx))} />
           </div>
-          {!discovered && (
-            <p className="mt-3 text-center font-extrabold" style={{ color: "#4A4A63" }} role="status">
-              اول الگو را حدس بزن؛ بعد توضیح قدم‌به‌قدم باز می‌شود.
+          {!discoveredPts.has(pointIdx) && (
+            <p className="mt-3 text-center font-extrabold" style={{ color: "var(--dim)" }} role="status">
+              <H fa="اول الگو را حدس بزن؛ بعد توضیح قدم‌به‌قدم باز می‌شود.">Devine d'abord. Après, l'explication s'ouvre.</H>
             </p>
           )}
         </div>
       );
     }
-    if (sub === 1) {
+    if (localSub === 1) {
       return (
         <div>
           <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>2 · Explique, pas à pas</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {g.explain.map((card) => (
-              <article key={card.title.fr} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+              <article key={card.title.fr} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "var(--line)" }}>
                 <FrFaText t={card.title} block className="text-[18px] font-bold" />
                 <div className="mt-3"><SegmentChips segments={card.diagram} /></div>
-                <p className="mt-1 text-[13px] font-bold" style={{ color: "#4A4A63" }}>{card.diagramFa}</p>
                 <div className="mt-2"><FrFaText t={card.text} block className="text-[16px] leading-relaxed" /></div>
               </article>
             ))}
@@ -3616,7 +3835,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
         </div>
       );
     }
-    if (sub === 2) {
+    if (localSub === 2) {
       return (
         <div>
           <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>3 · Les tableaux</p>
@@ -3624,7 +3843,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
             {g.tables.map((table) => (
               <div key={table.title.fr}>
                 <FrFaText t={table.title} block className="text-[18px] font-bold" />
-                <div className="mt-2 overflow-x-auto rounded-[24px] p-3" dir="ltr" style={{ background: "#EEF1FF" }}>
+                <div className="mt-2 overflow-x-auto rounded-[24px] p-3" dir="ltr" style={{ background: "var(--soft)" }}>
                   <table className="font-fr w-full min-w-[340px] text-left text-[16px]">
                     <thead>
                       <tr>{table.head.map((h) => (
@@ -3637,7 +3856,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
                           {row.map((cell, ci) => {
                             const text = typeof cell === "string" ? cell : cell.stem + cell.ending;
                             return (
-                              <td key={ci} className="border-b px-1.5 py-2 align-top" style={{ borderColor: "#D8DCF5" }}>
+                              <td key={ci} className="border-b px-1.5 py-2 align-top" style={{ borderColor: "var(--line)" }}>
                                 <span className="flex flex-wrap items-center gap-1 break-words">
                                   {typeof cell === "string" ? (
                                     <span className={ci === 0 ? "font-bold" : ""}>{cell}</span>
@@ -3649,7 +3868,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
                                       </span>
                                     </span>
                                   )}
-                                  <AudioBtn text={text} small label={`پخش ${text}`} />
+                                  <AudioBtn text={text} small label={`Écoute : ${text}`} />
                                 </span>
                               </td>
                             );
@@ -3661,30 +3880,30 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
                 </div>
               </div>
             ))}
-            <p className="text-[13px] font-bold" style={{ color: "#4A4A63" }}>
-              ریشه سبز، پایان قرمز؛ پایان کم‌رنگ با ∅ ساکت است. کنار هر شکل دکمهٔ صدا هست.
-            </p>
+            <H fa="ریشه سبز، پایان قرمز؛ پایان کم‌رنگ با ∅ ساکت است. کنار هر شکل دکمهٔ صدا هست." block className="text-[13px] font-bold">
+              <span style={{ color: "var(--dim)" }}>Le radical est vert, la terminaison est rouge. ∅ = muet.</span>
+            </H>
           </div>
         </div>
       );
     }
-    if (sub === 3) {
+    if (localSub === 3) {
       return (
         <div>
           <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>4 · Erreurs fréquentes</p>
-          <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>اشتباه‌های رایج فارسی‌زبان‌ها</p>
+          <H fa="اشتباه‌های رایج فارسی‌زبان‌ها" block className="mt-1 font-bold"><span style={{ color: "var(--dim)" }}>Les erreurs fréquentes</span></H>
           <ul className="mt-4 space-y-3">
             {g.mistakes.map((m) => (
-              <li key={m.wrong} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+              <li key={m.wrong} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "var(--line)" }}>
                 <p dir="ltr" className="font-fr flex flex-wrap items-center gap-x-3 gap-y-1 text-left text-[18px]">
                   <span className="font-medium line-through" style={{ color: "var(--coral)" }}>
                     <span aria-hidden="true">✗ </span>{m.wrong}
                   </span>
-                  <span aria-hidden="true" style={{ color: "#4A4A63" }}>→</span>
+                  <span aria-hidden="true" style={{ color: "var(--dim)" }}>→</span>
                   <span className="font-bold" style={{ color: "var(--teal-dark)" }}>
                     <span aria-hidden="true">✓ </span>{m.right}
                   </span>
-                  <AudioBtn text={m.right} small label={`پخش شکل درست: ${m.right}`} />
+                  <AudioBtn text={m.right} small label={`Écoute la bonne forme : ${m.right}`} />
                 </p>
                 <div className="mt-2"><FrFaText t={m.why} block className="text-[16px] font-medium" /></div>
               </li>
@@ -3693,26 +3912,26 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
         </div>
       );
     }
-    const exIndex = sub - 4;
-    const ex = adaptedExercises[exIndex]!;
+    const exIndex = localSub - 4;
+    const ex = adaptPointExercises(g)[exIndex]!;
     return (
       <div>
         <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
-          À toi ! {exIndex + 1}/10
+          À toi ! {exIndex + 1}/{g.exercises.length}
         </p>
         <div className="mt-4">
-          <GExerciseView key={exIndex} ex={ex} index={exIndex} />
+          <GExerciseView key={`${pointIdx}-${exIndex}`} ex={ex} index={exIndex} total={g.exercises.length} />
         </div>
         {sub === subCount.workshop - 1 && (
           <button type="button" onClick={openMore}
-            className="mt-5 w-full rounded-[24px] border-[3px] border-dashed bg-white p-4 text-right"
+            className="mt-5 w-full rounded-[24px] border-[3px] border-dashed bg-white p-4 text-left"
             style={{ borderColor: col.color }}>
             <span dir="ltr" className="font-baloo block text-left text-xl font-extrabold" style={{ color: col.color }}>
               S'entraîner plus
             </span>
-            <span className="font-bold" style={{ color: "#4A4A63" }}>
-              تمرین بیشتر (اختیاری): {faNum(reviewCount)} تمرین مرور؛ بدون آن هم درس تمام می‌شود و بعداً از منو می‌توانی برگردی.
-            </span>
+            <H fa={`تمرین بیشتر (اختیاری): ${reviewCount} تمرین مرور؛ بدون آن هم درس تمام می‌شود و بعداً از منو می‌توانی برگردی.`} block className="font-bold">
+              <span style={{ color: "var(--dim)" }}>{reviewCount} exercices de révision, si tu veux.</span>
+            </H>
           </button>
         )}
       </div>
@@ -3724,29 +3943,29 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
 
   return (
     <MoodCtx.Provider value={moodCtx}>
-    <main className="mx-auto w-full max-w-3xl px-4 pb-40 sm:px-6" style={{ color: INK }}>
+    <main className="mx-auto w-full max-w-3xl px-4 pb-40 sm:px-6" style={{ color: "var(--ink)" }}>
       {/* slim lesson bar: back · progress with step name · menu (all other actions) */}
       <div className="sticky top-2 z-30 mt-2">
         <div className="relative flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-1.5 shadow-lg"
           style={{ background: col.color, color: col.on }}>
-          <button type="button" onClick={back} aria-label="برگشت به مرحلهٔ قبل"
+          <button type="button" onClick={back} aria-label="Retour" data-fa="برگشت به مرحلهٔ قبل"
             className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/20 px-3 py-2 font-extrabold">
-            <Icon name="back" size={18} /> <span className="hidden min-[420px]:inline">برگشت</span>
+            <Icon name="back" size={18} /> <span className="hidden min-[420px]:inline" data-fa="برگشت">Retour</span>
           </button>
           <div className="min-w-0 flex-1 text-center">
-            <p className="flex items-baseline justify-center gap-1.5 whitespace-nowrap leading-tight" role="status"
-              aria-label={`مرحلهٔ ${faNum(stepIndex + 1)} از ${faNum(CITY_STEPS.length)}: ${stepInfo.fa}${subCount[step] > 1 ? `، بخش ${faNum(sub + 1)} از ${faNum(subCount[step])}` : ""}`}>
+            <p className="flex items-baseline justify-center gap-1.5 whitespace-nowrap leading-tight" role="status" data-fa={stepInfo.fa}
+              aria-label={`Étape ${stepIndex + 1} sur ${CITY_STEPS.length} : ${stepInfo.fr}${subCount[step] > 1 ? `, partie ${sub + 1}/${subCount[step]}` : ""}`}>
               <span dir="ltr" className="font-baloo whitespace-nowrap text-[15px] font-extrabold min-[480px]:text-[19px]">{stepInfo.fr}</span>
-              <span className="text-[11px] font-bold opacity-90 min-[480px]:text-[13px]">
-                {stepInfo.fa}{subCount[step] > 1 ? ` · بخش ${faNum(sub + 1)}/${faNum(subCount[step])}` : ""}
-              </span>
+              {subCount[step] > 1 && (
+                <span className="text-[11px] font-bold opacity-90 min-[480px]:text-[13px]">{sub + 1}/{subCount[step]}</span>
+              )}
             </p>
-            <ol className="mt-1 flex items-center justify-center gap-1" aria-label="مراحل درس">
+            <ol className="mt-1 flex items-center justify-center gap-1" aria-label="Les étapes de la leçon">
               {CITY_STEPS.map((s, i) => (
                 <li key={s.id}>
                   <button type="button" onClick={() => go(s.id)}
                     aria-current={step === s.id ? "step" : undefined}
-                    aria-label={`رفتن به مرحلهٔ ${s.fa} (${s.fr})`}
+                    aria-label={`Aller à : ${s.fr}`} data-fa={s.fa}
                     className="grid h-5 place-items-center px-0.5">
                     <span className="block rounded-full transition-all"
                       style={{
@@ -3763,82 +3982,73 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
             <Traveller id={character} mood={mood} size={30} />
           </span>
           <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)}
-            aria-haspopup="menu" aria-expanded={menuOpen} aria-label="منوی درس"
+            aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Menu" data-fa="منوی درس"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white font-extrabold shadow"
-            style={{ color: INK }}>
+            style={{ color: "var(--ink)" }}>
             <Icon name={menuOpen ? "x" : "menu"} size={22} strokeWidth={2.4} />
           </button>
           {menuOpen && (
             <>
-              <button type="button" aria-label="بستن منو" onClick={() => closeMenu()}
+              <button type="button" aria-label="Fermer le menu" onClick={() => closeMenu()}
                 className="fixed inset-0 z-[-1] cursor-default" tabIndex={-1} />
-              <div role="menu" aria-label="منوی درس"
+              <div role="menu" aria-label="Menu"
                 onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); closeMenu(); } }}
                 className="menu-in absolute left-0 top-[calc(100%+10px)] z-40 w-[min(320px,88vw)] overflow-hidden rounded-[26px] border-[3px] bg-white shadow-2xl"
-                style={{ borderColor: "#E4E4F0", color: INK }}>
-                <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "#4A4A63" }}>
-                  <span>درس {faNum(Number(lesson.num))} · {lesson.fa}</span>
-                  <span>{faNum(streak)} روز پیاپی</span>
+                style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+                <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "var(--dim)" }}>
+                  <span data-fa={`درس ${lesson.num} · ${lesson.fa}`}>Leçon {lesson.num} · {lesson.title}</span>
+                  <span data-fa={`${streak} روز پیاپی`}>{streak} jours</span>
                 </p>
                 <div className="p-2">
                   {mapPointId && (
                   <button ref={firstMenuRef} type="button" role="menuitem"
                     onClick={() => { setMenuOpen(false); onOpenMap(mapPointId); }}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="pinIcon" size={20} /> جای این درس روی نقشهٔ گرامر
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                    <Icon name="pinIcon" size={20} /> <span data-fa="جای این درس روی نقشهٔ گرامر">Cette leçon sur la carte</span>
                   </button>
                   )}
                   {reviewCount > 0 && (
                   <button type="button" role="menuitem" onClick={openMore}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
                     <Icon name="spark" size={20} />
-                    <span className="flex-1">تمرین بیشتر <span dir="ltr" className="font-baloo text-sm">S'entraîner plus</span></span>
+                    <span className="flex-1" data-fa="تمرین بیشتر">S'entraîner plus</span>
                   </button>
                   )}
-                  <button type="button" role="menuitemcheckbox" aria-checked={pin}
-                    onClick={onTogglePin}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="pinIcon" size={20} />
-                    <span className="flex-1">ترجمهٔ فارسی همیشه نشان داده شود</span>
-                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: pin ? "#00A676" : "#B9B9CC" }}>
-                      {pin ? "روشن" : "خاموش"}
-                    </span>
-                  </button>
                   <button type="button" role="menuitemcheckbox" aria-checked={slow}
                     onClick={() => setSlow((v) => !v)}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
                     <Icon name="volume" size={20} />
-                    <span className="flex-1">صدای فرانسوی آهسته</span>
-                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: slow ? "#00A676" : "#B9B9CC" }}>
-                      {slow ? "روشن" : "خاموش"}
+                    <span className="flex-1" data-fa="صدای فرانسوی آهسته">Voix lente</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm font-extrabold" style={{ background: slow ? "#00A676" : "var(--line)", color: slow ? "#FFFFFF" : "var(--ink)" }}>
+                      {slow ? "On" : "Off"}
                     </span>
                   </button>
                   <button type="button" role="menuitemcheckbox" aria-checked={night}
                     onClick={onToggleNight}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
                     <Icon name={night ? "sun" : "moon"} size={20} />
-                    <span className="flex-1">حالت شب</span>
-                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: night ? "#00A676" : "#B9B9CC" }}>
-                      {night ? "روشن" : "خاموش"}
+                    <span className="flex-1" data-fa="حالت شب">Mode nuit</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm font-extrabold" style={{ background: night ? "#00A676" : "var(--line)", color: night ? "#FFFFFF" : "var(--ink)" }}>
+                      {night ? "On" : "Off"}
                     </span>
                   </button>
                   <button type="button" role="menuitem"
                     onClick={() => { setMenuOpen(false); onChangeCharacter(); }}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="swap" size={20} /> تغییر مسافر ({c.fa})
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                    <Icon name="swap" size={20} /> <span data-fa={`تغییر مسافر (${c.fa})`}>Changer de voyageur ({c.name})</span>
                   </button>
                   <button type="button" role="menuitem" onClick={restart}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="restart" size={20} /> شروع دوبارهٔ درس
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                    <Icon name="restart" size={20} /> <span data-fa="شروع دوبارهٔ درس">Recommencer la leçon</span>
                   </button>
                   <button type="button" role="menuitem"
                     onClick={() => { setMenuOpen(false); onHome(); }}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
-                    <Icon name="house" size={20} /> برگشت به مسیر سفر
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left font-extrabold hover:bg-[var(--soft)]">
+                    <Icon name="house" size={20} /> <span data-fa="برگشت به مسیر سفر">Retour au voyage</span>
                   </button>
                 </div>
-                <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "#E4E4F0", color: "#4A4A63" }}>
-                  راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید؛ دکمهٔ بلندگو صدای فرانسوی است و سرعتش از همین منو آهسته می‌شود.
+                <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "var(--line)", color: "var(--dim)" }}>
+                  <H fa="راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید؛ دکمهٔ بلندگو صدای فرانسوی است و سرعتش از همین منو آهسته می‌شود.">Appuie longtemps pour voir le persan.</H>
                 </p>
               </div>
             </>
@@ -3847,7 +4057,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
       </div>
 
       {step === "arrive" && (
-        <section aria-label="رسیدن به شهر" className="mt-4">
+        <section aria-label="Arriver" className="mt-4">
           <IntroScene
             color={col.color}
             variant={UNIT_SCENE[unitN] ?? "city"}
@@ -3855,13 +4065,13 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
             mood={mood}
             kicker={`Unité ${unitN} · ${unitTitle} · Leçon ${lesson.num}`}
             title={lesson.title}
-            subtitle={`${lesson.fa} · حدود ${faNum(lesson.minutes)} دقیقه`}
+            subtitle={`${lesson.minutes} minutes`}
             quote={lesson.id === "0-1"
               ? `Bonjour ! Je suis ${c.name}. Je suis ${readyFr(character)} !`
               : `Bonjour ! Je suis ${c.name}. On y va !`}
             quoteFa={lesson.id === "0-1" ? `${c.fa} به کلاس شهر اول رسیده و آماده است.` : adaptName(lesson.scene.fa, character)}
           />
-          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-5" style={{ borderColor: "#E4E4F0" }}>
+          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-5" style={{ borderColor: "var(--line)" }}>
             <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
               À la fin de la leçon, je peux…
             </p>
@@ -3880,133 +4090,86 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
       )}
 
       {step === "talk" && (
-        <section aria-label="گفت‌وگو" className="mt-5">
+        <section aria-label="Dialogue" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
               <Traveller id={character} mood={mood} size={64} />
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Écoute et lis</h2>
-              <p className="font-extrabold">گفت‌وگوی درس؛ روی هر جمله نگه دار تا فارسی‌اش بالای آن بیاید.</p>
+              <H fa="گفت‌وگوی درس؛ روی هر جمله نگه دار تا فارسی‌اش بالای آن بیاید." block className="font-extrabold">Appuie longtemps pour voir le persan.</H>
             </div>
           </div>
-          <TalkBubbles lines={talkLines} character={character} slow={slow} color={col.color} on={col.on} />
+          <TalkBubbles lines={talkLines} character={character} slow={slow} color={col.color} on={col.on} lessonId={lesson.id} />
         </section>
       )}
 
       {step === "market" && sub === 0 && (
-        <section aria-label="بازار واژه‌ها" className="mt-5">
+        <section aria-label="Les mots" className="mt-5">
           <div className="flex flex-wrap items-end justify-between gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Le marché des mots</h2>
-              <p className="font-extrabold">کارت‌ها را برگردان، معنی‌شان را ببین و توی چمدان {c.fa} بنداز.</p>
-            </div>
-            <div className="rounded-[20px] bg-white px-3 py-2">
-              <Suitcase count={collected.length} total={lesson.vocab.length} bounce={caseBounce} />
+              <H fa="کارت‌ها را برگردان و معنی‌شان را ببین." block className="font-extrabold">
+                Touche une carte pour la retourner. Touche encore pour revenir.
+              </H>
             </div>
           </div>
           <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" dir="ltr">
-            {lesson.vocab.map((item) => {
-              const isCollected = collected.includes(item.w);
-              const isFlipped = flipped === item.w;
-              return (
-                <li key={item.w} className={flying === item.w ? "fly-to-case" : ""}>
-                  <div className="flip-scene" style={{ height: 262 }}>
-                    <div className={`flip-inner h-full ${isFlipped ? "flipped" : ""}`}>
-                      <div className="flip-face flex w-full flex-col items-center rounded-[24px] border-[3px] bg-white p-3"
-                        style={{ borderColor: isCollected ? "#00A676" : "#E4E4F0", opacity: isCollected ? 0.55 : 1 }}>
-                        <span className="block h-[116px] w-full"><WordArt word={item.w} color={item.c} /></span>
-                        <p className="font-fr mt-2 text-center text-[19px] font-semibold leading-tight">
-                          <GenderMark a={item.a} /> {item.a ? item.w.replace(/^(le |la |l')/, "") : item.w}
-                        </p>
-                        <div className="mt-auto flex items-center gap-2 pb-1">
-                          <AudioBtn text={item.w.replace(" / ", ", ")} small label={`پخش صدای ${item.w}`} />
-                          <button type="button" onClick={() => setFlipped(item.w)}
-                            aria-label={`برگرداندن کارت ${item.w} برای دیدن معنی`}
-                            className="rounded-full px-3.5 py-1.5 text-sm font-extrabold text-white" style={{ background: col.color }}>
-                            معنی
-                          </button>
-                        </div>
-                      </div>
-                      <div className="flip-face flip-back flex w-full flex-col items-center justify-center rounded-[24px] border-[3px] p-3 text-center"
-                        style={{ borderColor: col.color, background: `${col.color}1A`, opacity: isCollected ? 0.55 : 1 }}>
-                        <p className="text-xl font-extrabold" dir="rtl">{item.fa}</p>
-                        <Fr fr={adaptName(item.ex, character)} fa={adaptName(item.exFa, character)} className="mt-1.5 text-[15px] leading-snug" />
-                        <div className="mt-3 flex items-center gap-2">
-                          <AudioBtn text={adaptName(item.ex, character)} small label={`پخش جملهٔ نمونهٔ ${item.w}`} />
-                          <button type="button" onClick={() => setFlipped(null)}
-                            aria-label={`برگرداندن کارت ${item.w}`}
-                            className="rounded-full border-2 bg-white px-3 py-1.5 text-sm font-extrabold" style={{ borderColor: INK, color: INK }}>
-                            برگردان
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <button type="button" disabled={isCollected || flying !== null}
-                    onClick={() => collect(item.w)}
-                    aria-label={isCollected ? `${item.w} در چمدان است` : `انداختن ${item.w} توی چمدان`}
-                    className="mt-2 w-full rounded-full px-4 py-2.5 font-extrabold text-white disabled:opacity-60"
-                    style={{ background: isCollected ? "#00A676" : INK }}>
-                    {isCollected ? "توی چمدان است ✓" : "بنداز توی چمدان"}
-                  </button>
-                </li>
-              );
-            })}
+            {lesson.vocab.map((item) => (
+              <li key={item.w}><VocabCard item={item} character={character} tall /></li>
+            ))}
           </ul>
-          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold" style={{ color: "#4A4A63" }}>
-            <span className="flex items-center gap-1.5"><GenderMark a="le" /> مذکر</span>
-            <span className="flex items-center gap-1.5"><GenderMark a="la" /> مؤنث</span>
-            <span className="flex items-center gap-1.5"><GenderMark a="l'" /> قبل از حرف صدادار</span>
+          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold" style={{ color: "var(--dim)" }}>
+            <span className="flex items-center gap-1.5"><GenderMark a="le" /> <span data-fa="مذکر">masculin</span></span>
+            <span className="flex items-center gap-1.5"><GenderMark a="la" /> <span data-fa="مؤنث">féminin</span></span>
+            <span className="flex items-center gap-1.5"><GenderMark a="l'" /> <span data-fa="قبل از حرف صدادار">avant une voyelle</span></span>
           </p>
         </section>
       )}
 
       {step === "market" && sub === 1 && (
-        <section aria-label="تمرین فلش‌کارت" className="mt-5">
+        <section aria-label="Les cartes" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
               <Traveller id={character} mood={mood} size={64} />
             </div>
             <div>
-              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Dans la valise</h2>
-              <p className="font-extrabold">حالا واژه‌های چمدان را با فلش‌کارت تمرین کن؛ ضعیف‌ها دوباره برمی‌گردند.</p>
+              <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Les cartes</h2>
+              <H fa="حالا واژه‌ها را با فلش‌کارت تمرین کن؛ ضعیف‌ها دوباره برمی‌گردند." block className="font-extrabold">Pratique les mots. Les mots difficiles reviennent.</H>
             </div>
           </div>
-          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
+          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "var(--line)" }}>
             <Flashcards
               items={lesson.vocab.map((item) => ({ id: `core-${lesson.id}-${item.w}`, v: item }))}
-              strength={learner.strength} bigArt character={character} titleFa="تمرین فلش‌کارت همین درس"
+              strength={learner.strength} bigArt character={character} title="Les cartes de la leçon" titleFa="تمرین فلش‌کارت همین درس"
               onRate={(id, known) => { reportMood(known ? "happy" : "oops"); onRate(id, known); }} />
           </div>
         </section>
       )}
 
       {step === "workshop" && (
-        <section aria-label="کارگاه گرامر" className="mt-5">
+        <section aria-label="Grammaire" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
               <Traveller id={character} mood={mood} size={64} />
             </div>
             <div className="min-w-0">
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">{lesson.grammar.title.fr}</h2>
-              <p className="font-extrabold">کارگاه گرامر: {lesson.grammar.title.fa} · اول کشف کن، بعد بلوک‌ها را بچین.</p>
+              <H fa={`کارگاه گرامر: ${lesson.grammar.title.fa} · اول کشف کن، بعد بلوک‌ها را بچین.`} block className="font-extrabold">Découvre, puis construis.</H>
             </div>
           </div>
           <div className="mt-4 flex items-center justify-between gap-3" role="status"
-            aria-label={more ? `تمرین بیشتر، بخش ${faNum(moreSub + 1)} از ${faNum(reviewCount)}` : `دور ${faNum(round)} از ۳، صفحهٔ ${faNum(sub - roundStart + 1)} از ${faNum(roundCount)}`}>
-            <p dir="ltr" className="font-baloo text-left text-lg font-extrabold" style={{ color: INK }}>
+            aria-label={more ? `S'entraîner plus, ${moreSub + 1}/${reviewCount}` : `Manche ${round}/3, page ${roundPos + 1}/${roundCount}`}>
+            <p dir="ltr" className="font-baloo text-left text-lg font-extrabold" style={{ color: "var(--ink)" }}>
               {more ? "S'entraîner plus" : `Manche ${round}/3`}
-              <span className="font-fa mr-2 text-sm font-bold" style={{ color: "#4A4A63" }}>
-                {more ? "تمرین بیشتر" : `دور ${faNum(round)} از ۳`}
-              </span>
+
             </p>
             <span className="flex gap-1.5" aria-hidden="true">
               {Array.from({ length: more ? reviewCount : roundCount }).map((_, i) => (
                 <span key={i} className="h-2.5 rounded-full transition-all"
                   style={{
-                    width: (more ? moreSub : sub - roundStart) === i ? 22 : 10,
-                    background: (more ? moreSub : sub - roundStart) >= i ? col.color : "#D8D8EA",
+                    width: (more ? moreSub : roundPos) === i ? 22 : 10,
+                    background: (more ? moreSub : roundPos) >= i ? col.color : "var(--line)",
                   }} />
               ))}
             </span>
@@ -4016,7 +4179,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
       )}
 
       {step === "listen" && (
-        <section aria-label="شنیدن" className="mt-5">
+        <section aria-label="Écouter" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
               <Traveller id={character} mood={mood} size={64} />
@@ -4025,47 +4188,50 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">
                 {sub === 0 ? lesson.phonetique.title.fr : "Écoute et réponds"}
               </h2>
-              <p className="font-extrabold">{sub === 0 ? `آواشناسی: ${lesson.phonetique.title.fa}` : "شنیدار تازه؛ سؤال‌ها قبل از متن‌اند."}</p>
+              <H fa={sub === 0 ? `آواشناسی: ${lesson.phonetique.title.fa}` : "شنیدار تازه؛ سؤال‌ها قبل از متن‌اند."} block className="font-extrabold">{sub === 0 ? "Les sons" : "Écoute, puis réponds."}</H>
             </div>
           </div>
-          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
+          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "var(--line)" }}>
             {sub === 0 ? <PhonetiqueBlock lesson={lesson} /> : <ListeningBlock lesson={lesson} slow={slow} character={character} />}
           </div>
         </section>
       )}
 
       {step === "speak" && (
-        <section aria-label="گفتن و نوشتن" className="mt-5">
+        <section aria-label="Parler, écrire" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
               <Traveller id={character} mood={mood} size={64} />
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">À toi de parler</h2>
-              <p className="font-extrabold">نوبت {c.fa} و توست: بگو، بعد بنویس.{lesson.id === "0-1" && <> اسمت را هم حرف‌به‌حرف بگو: <span dir="ltr" className="font-baloo">{spelled(character)}</span></>}</p>
+              <H fa="نوبت توست: بگو، بعد بنویس." block className="font-extrabold">
+                À toi, {c.name} : parle, puis écris.
+                {lesson.id === "0-1" && <> Épelle ton prénom : <span dir="ltr" className="font-baloo">{spelled(character)}</span></>}
+              </H>
             </div>
           </div>
-          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
+          <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "var(--line)" }}>
             <ProductionBlock lesson={lesson} character={character} />
           </div>
         </section>
       )}
 
       {step === "postcard" && sub === 0 && (
-        <section aria-label="جمع‌بندی درس" className="mt-5">
+        <section aria-label="Je vérifie" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
               <Traveller id={character} mood={mood} size={64} />
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Je vérifie</h2>
-              <p className="font-extrabold">بدون کمک جواب بده؛ بعد کارت‌پستال شهر را می‌گیری.</p>
+              <H fa="بدون کمک جواب بده؛ بعد کارت‌پستال شهر را می‌گیری." block className="font-extrabold">Réponds sans aide. Après, la carte postale !</H>
             </div>
           </div>
           <div className="mt-5 space-y-3">
             {lesson.bilan.map((q, i) => (
-              <fieldset key={q.q.fr} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
-                <legend className="sr-only">{q.q.fa}</legend>
+              <fieldset key={q.q.fr} className="rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "var(--line)" }}>
+                <legend className="sr-only">{q.q.fr}</legend>
                 <FrFaText t={q.q} block className="text-[17px] font-medium" />
                 <div className="mt-3 grid gap-2" dir="ltr">
                   {q.options.map((opt, j) => {
@@ -4076,9 +4242,9 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
                         onClick={() => { setBilanAnswers((a) => a.map((v, k) => (k === i ? j : v))); reportMood(j === q.answer ? "happy" : "oops"); }}
                         className="font-fr rounded-2xl border-[3px] px-4 py-2.5 text-left text-[17px] font-medium"
                         style={{
-                          borderColor: bilanAnswers[i] !== null && right ? "#00A676" : picked ? "#FF5A4E" : "#E4E4F0",
-                          background: bilanAnswers[i] !== null && right ? "#E2F6EC" : picked ? "#FFE9E6" : "#FFFFFF",
-                          color: INK,
+                          borderColor: bilanAnswers[i] !== null && right ? "#00A676" : picked ? "#FF5A4E" : "var(--line)",
+                          background: bilanAnswers[i] !== null && right ? "var(--ok-bg)" : picked ? "var(--bad-bg)" : "var(--surface)",
+                          color: bilanAnswers[i] !== null && right ? "var(--ok-fg)" : picked ? "var(--bad-fg)" : "var(--text)",
                         }}>
                         {opt}
                       </button>
@@ -4092,9 +4258,11 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
             <p role="status" className="mt-4 flex items-center gap-3 text-lg font-extrabold"
               style={{ color: bilanScore === lesson.bilan.length ? "#00785A" : "#D63A2E" }}>
               <Traveller id={character} mood={bilanScore === lesson.bilan.length ? "happy" : "oops"} size={44} />
-              {bilanScore === lesson.bilan.length
-                ? "هر سه درست! آمادهٔ کارت‌پستالی."
-                : `${faNum(bilanScore)} از ${faNum(lesson.bilan.length)} درست شد؛ اشکالی ندارد، کارت‌پستال را بگیر و بعداً مرور کن.`}
+              <H fa={bilanScore === lesson.bilan.length ? "هر سه درست! آمادهٔ کارت‌پستالی." : `${bilanScore} از ${lesson.bilan.length} درست شد؛ اشکالی ندارد، کارت‌پستال را بگیر و بعداً مرور کن.`}>
+                {bilanScore === lesson.bilan.length
+                  ? "Trois sur trois ! La carte postale t'attend."
+                  : `${bilanScore}/${lesson.bilan.length} — ce n'est pas grave. Prends la carte postale et révise après.`}
+              </H>
             </p>
           )}
           <ul className="mt-5 space-y-2">
@@ -4113,8 +4281,8 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
       )}
 
       {step === "postcard" && sub === 1 && (
-        <section aria-label="کارت‌پستال پایان درس" className="mt-5">
-          <div className="relative overflow-hidden rounded-[32px] border-[3px] bg-white shadow-lg" style={{ borderColor: "#E4E4F0" }}>
+        <section aria-label="Carte postale" className="mt-5">
+          <div className="relative overflow-hidden rounded-[32px] border-[3px] bg-white shadow-lg" style={{ borderColor: "var(--line)" }}>
             <div className="p-6" style={{ background: col.color, color: col.on }}>
               <p dir="ltr" className="font-baloo text-left text-lg font-bold opacity-90">Carte postale · Unité {unitN}</p>
               <h2 dir="ltr" className="font-baloo mt-1 text-left text-4xl font-extrabold leading-tight">
@@ -4122,18 +4290,20 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
               </h2>
             </div>
             <div className="flex items-start gap-4 p-6">
-              <div className="shrink-0 rounded-[24px] px-2 pt-2" style={{ background: "#EEF1FF" }}>
+              <div className="shrink-0 rounded-[24px] px-2 pt-2" style={{ background: "var(--soft)" }}>
                 <Traveller id={character} mood="happy" size={96} />
               </div>
               <div className="min-w-0">
                 <p dir="ltr" className="font-baloo text-left text-2xl font-bold">
                   {c.name} est {c.gender === "f" ? "arrivée" : "arrivé"} !
                 </p>
-                <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
-                  {lesson.id === "0-1"
-                    ? `${c.fa} به شهر اول رسید: ${faNum(collected.length)} واژه در چمدان، الفبا و نشانه‌ها و حرف‌های ساکت را شناخت.`
-                    : `${c.fa} درس ${faNum(Number(lesson.num))} را تمام کرد: ${lesson.fa} · ${faNum(collected.length)} واژه در چمدان.`}
-                </p>
+                <H fa={lesson.id === "0-1" ? `${c.fa} به شهر اول رسید و الفبا و نشانه‌ها و حرف‌های ساکت را شناخت.` : `${c.fa} درس ${lesson.num} را تمام کرد: ${lesson.fa}`} block className="mt-1 font-bold">
+                  <span style={{ color: "var(--dim)" }}>
+                    {lesson.id === "0-1"
+                      ? `${c.name} est ${c.gender === "f" ? "arrivée" : "arrivé"} dans la première ville : l'alphabet, les accents et les lettres muettes.`
+                      : `${c.name} a fini la leçon ${lesson.num} : ${lesson.title}.`}
+                  </span>
+                </H>
                 <ul className="mt-3 space-y-1.5">
                   {lesson.canDo.map((cd) => (
                     <li key={cd.fr} className="flex items-start gap-2 font-bold">
@@ -4154,14 +4324,14 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
             )}
           </div>
           <div className="mt-5">
-            <p className="mb-2 font-extrabold" style={{ color: "#4A4A63" }}>مینی‌ایستگاه این درس هم اینجاست:</p>
+            <H fa="مینی‌ایستگاه این درس هم اینجاست:" block className="mb-2 font-extrabold"><span style={{ color: "var(--dim)" }}>La mini-station de la leçon :</span></H>
             <MediaCard media={media} />
           </div>
         </section>
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-safe pt-3"
-        style={{ background: "linear-gradient(to top, #FFFFFF 80%, transparent)" }}>
+        style={{ background: "linear-gradient(to top, var(--page) 80%, transparent)" }}>
         <div className="mx-auto w-full max-w-3xl">
           {step === "postcard" && sub === 1 ? (
             <div className="flex flex-col gap-2.5">
@@ -4170,7 +4340,7 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
                   onClick={() => { onComplete(lesson.id); setStamped(true); }}
                   className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold shadow-lg disabled:opacity-40"
                   style={{ background: col.color, color: col.on }}>
-                  {bilanDone ? "مهر کارت‌پستال را بزن" : "اول به هر سه سؤال جمع‌بندی جواب بده"}
+                  {bilanDone ? "Tamponner la carte postale" : "Réponds d'abord aux trois questions"}
                 </button>
               ) : (
                 <>
@@ -4178,38 +4348,39 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
                   <button type="button" onClick={() => onNextLesson(nextLesson.id)}
                     className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold shadow-lg"
                     style={{ background: col.color, color: col.on }}>
-                    درس بعدی: {faNum(Number(nextLesson.num))} {nextLesson.fa}
+                    <span data-fa={`درس بعدی: ${nextLesson.num} ${nextLesson.fa}`}>Leçon suivante : {nextLesson.num} {nextLesson.title}</span>
                   </button>
                   ) : (
                   <button type="button" onClick={onHome}
                     className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold shadow-lg"
                     style={{ background: col.color, color: col.on }}>
-                    پایان سفر A1 — برگشت به مسیر
+                    <span data-fa="پایان سفر A1 — برگشت به مسیر">Fin du voyage A1 — retour au chemin</span>
                   </button>
                   )}
                   <button type="button" onClick={onHome}
                     className="w-full rounded-full border-[3px] bg-white px-6 py-3 text-lg font-extrabold"
-                    style={{ borderColor: INK, color: INK }}>
-                    برگشت به مسیر سفر
+                    style={{ borderColor: "var(--ink)", color: "var(--ink)" }}>
+                    <span data-fa="برگشت به مسیر سفر">Retour au voyage</span>
                   </button>
                 </>
               )}
             </div>
           ) : (
             <button type="button" onClick={next}
-              disabled={step === "workshop" && ((g && sub === 0) || (!g && sub === 1)) && !discovered}
+              disabled={step === "workshop" && ((points.length > 0 && localSub === 0 && !discoveredPts.has(pointIdx)) || (points.length === 0 && sub === 1 && !discoveredPts.has(0)))}
               className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold text-white shadow-lg disabled:opacity-40"
               style={{ background: col.color }}>
-              {more ? (moreSub + 1 < reviewCount ? "تمرین بعدی" : "برگشت به درس")
-                : step === "arrive" ? `بزن بریم، ${c.fa}!`
-                : step === "market" && sub === 0 ? `ادامه با چمدان (${faNum(collected.length)} واژه)`
-                : step === "postcard" && sub === 0 ? "گرفتن کارت‌پستال"
-                : "ادامه"}
+              <span data-fa={more ? "تمرین بیشتر" : step === "arrive" ? `بزن بریم، ${c.fa}!` : step === "postcard" && sub === 0 ? "گرفتن کارت‌پستال" : "ادامه"}>
+                {more ? (moreSub + 1 < reviewCount ? "Exercice suivant" : "Retour à la leçon")
+                  : step === "arrive" ? `On y va, ${c.name} !`
+                  : step === "postcard" && sub === 0 ? "Prendre la carte postale"
+                  : "Continuer"}
+              </span>
             </button>
           )}
           {done && step !== "postcard" && (
             <p className="mt-1.5 text-center text-sm font-extrabold" style={{ color: "#00785A" }} role="status">
-              این درس قبلاً تمام شده؛ داری مرور می‌کنی.
+              <H fa="این درس قبلاً تمام شده؛ داری مرور می‌کنی.">Leçon déjà terminée : tu révises.</H>
             </p>
           )}
         </div>
@@ -4219,12 +4390,13 @@ function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, 
   );
 }
 
-function TalkBubbles({ lines, character, slow, color = "#3D5AFE", on = "#FFFFFF" }: {
+function TalkBubbles({ lines, character, slow, color = "#3D5AFE", on = "#FFFFFF", lessonId }: {
   lines: { who: string; fr: string; fa: string }[];
   character: CharId;
   slow: boolean;
   color?: string;
   on?: string;
+  lessonId?: string;
 }) {
   const c = charOf(character);
   const [shown, setShown] = useState(0);
@@ -4244,25 +4416,49 @@ function TalkBubbles({ lines, character, slow, color = "#3D5AFE", on = "#FFFFFF"
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => stopSpeech, []);
+  const useMp3 = lessonId === "0-1";
+  const playLine = (i: number, done?: () => void) => {
+    const line = lines[i]!;
+    if (useMp3) {
+      const src = dialogueAudio01(i, character);
+      if (src) {
+        playMp3(src, slow, done, () => speak(line.fr, slow, done));
+        return;
+      }
+    }
+    speak(line.fr, slow, done);
+  };
   const playAll = () => {
     if (playing) { stopSpeech(); setPlaying(false); setCurrent(-1); return; }
     setShown(lines.length);
     setPlaying(true);
-    speakSeq(lines.map((l) => l.fr), slow, setCurrent, () => { setPlaying(false); setCurrent(-1); });
+    if (!useMp3) {
+      speakSeq(lines.map((l) => l.fr), slow, setCurrent, () => { setPlaying(false); setCurrent(-1); });
+      return;
+    }
+    let i = 0;
+    const next = () => {
+      if (i >= lines.length) { setPlaying(false); setCurrent(-1); return; }
+      setCurrent(i);
+      const idx = i;
+      i += 1;
+      playLine(idx, next);
+    };
+    next();
   };
   return (
     <div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={playAll} aria-label={playing ? "توقف پخش گفت‌وگو" : "پخش کامل گفت‌وگو"}
+        <button type="button" onClick={playAll} aria-label={playing ? "Arrêter" : "Écouter le dialogue"} data-fa={playing ? "توقف" : "پخش کل گفت‌وگو"}
           className="font-baloo flex items-center gap-2 rounded-full px-5 py-2.5 text-lg font-extrabold text-white"
-          style={{ background: "#FF5A4E", color: INK }}>
-          <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "توقف" : "پخش کل گفت‌وگو"}
+          style={{ background: "#FF5A4E", color: "var(--ink)" }}>
+          <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "Arrêter" : "Écouter le dialogue"}
         </button>
         {shown < lines.length && (
           <button type="button" onClick={() => setShown(lines.length)}
             className="rounded-full border-[3px] bg-white px-4 py-2 font-extrabold"
-            style={{ borderColor: "#E4E4F0", color: INK }}>
-            همه را نشان بده
+            style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+            Tout montrer
           </button>
         )}
       </div>
@@ -4273,7 +4469,7 @@ function TalkBubbles({ lines, character, slow, color = "#3D5AFE", on = "#FFFFFF"
           return (
             <li key={i} className={`bubble-in flex items-end gap-2.5 ${mine ? "flex-row-reverse" : ""}`}>
               {mine ? (
-                <span className="shrink-0 rounded-[16px] px-1 pt-1" style={{ background: "#EEF1FF" }} aria-hidden="true">
+                <span className="shrink-0 rounded-[16px] px-1 pt-1" style={{ background: "var(--soft)" }} aria-hidden="true">
                   <Traveller id={character} mood="hello" size={40} />
                 </span>
               ) : (
@@ -4284,15 +4480,15 @@ function TalkBubbles({ lines, character, slow, color = "#3D5AFE", on = "#FFFFFF"
               )}
               <div className={`max-w-[84%] rounded-[22px] px-4 py-3 shadow-sm ${current === i ? "speaking-now" : ""}`}
                 style={{
-                  background: mine ? color : "#F2F2FA",
-                  color: mine ? on : INK,
+                  background: mine ? color : "var(--soft)",
+                  color: mine ? on : "var(--ink)",
                   borderBottomRightRadius: mine ? 6 : 22,
                   borderBottomLeftRadius: mine ? 22 : 6,
                 }}>
                 <p className="font-baloo text-[13px] font-bold uppercase tracking-wide" style={{ opacity: 0.85 }}>{line.who}</p>
                 <div className="mt-0.5 flex items-start gap-2">
                   <Fr fr={line.fr} fa={line.fa} className="text-[19px] font-medium leading-snug" />
-                  <AudioBtn text={line.fr} slow={slow} small label={`پخش جملهٔ ${faNum(i + 1)}`} />
+                  <AudioBtn text={line.fr} slow={slow} small label={`Écoute la phrase ${i + 1}`} onPlay={useMp3 ? (done) => { setCurrent(i); playLine(i, () => { setCurrent(-1); done(); }); } : undefined} />
                 </div>
               </div>
             </li>
@@ -4323,7 +4519,6 @@ export function App() {
 
   const [view, setView] = useState<View>({ name: "home" });
   const [night, setNight] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-  const [pin, setPin] = useState(false);
   const [learner, setLearner] = useState<Learner>(EMPTY);
   const hydrated = useRef(false);
   const saveTimer = useRef<number | null>(null);
@@ -4398,45 +4593,37 @@ export function App() {
   const [chooseReturn, setChooseReturn] = useState<View | null>(null);
   const character = charOf(learner.character).id;
   const showChoose = ready && (!learner.character || choosing);
-  const newSurface = true;
   const go = (v: View) => { setAnchorGrammar(false); setView(v); window.scrollTo({ top: 0 }); };
   const openLessonFromMap = (id: string) => { setAnchorGrammar(true); setView({ name: "lesson", id }); };
 
   return (
-    <PinCtx.Provider value={pin}>
-      <div dir="rtl" data-theme={night ? "night" : "day"} className="font-fa min-h-screen"
-        style={{ background: newSurface ? "#FFFFFF" : "var(--bg)", color: newSurface ? INK : "var(--text)" }}>
-        <SafeAreaTopScrim backgroundColor={newSurface ? "#FFFFFF" : "var(--bg)"} />
+    <>
+      <HoldLayer />
+      <div dir="ltr" data-theme={night ? "night" : "day"} className="font-fr min-h-screen"
+        style={{ background: "var(--page)", color: "var(--ink)" }}>
+        <SafeAreaTopScrim backgroundColor="var(--page)" />
         {!showChoose && view.name !== "home" && !(view.name === "lesson" && lessonEntry && CITY_UNITS.has(lessonEntry.content.n)) && view.name !== "unit" && view.name !== "deck" && view.name !== "map" && (<header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-4 sm:px-6">
-          <button type="button" onClick={() => setView({ name: "home" })} aria-label="برگشت به فهرست دوره"
+          <button type="button" onClick={() => setView({ name: "home" })} aria-label="Retour au voyage" data-fa="برگشت به فهرست دوره"
             className="flex items-baseline gap-2">
             <span dir="ltr" className="font-baloo text-[28px] font-extrabold">Ligne <span style={{ color: "#3D5AFE" }}>A1</span></span>
-            <span className="text-sm font-bold" style={{ color: "var(--dim)" }}>فرانسه از صفر</span>
+            <span className="text-sm font-bold" style={{ color: "var(--dim)" }} data-fa="فرانسه از صفر">Le français, pas à pas</span>
           </button>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => go({ name: "map" })} aria-label="بازکردن نقشهٔ گرامر"
+            <button type="button" onClick={() => go({ name: "map" })} aria-label="Carte de grammaire" data-fa="بازکردن نقشهٔ گرامر"
               aria-current={!showChoose && (view.name as string) === "map" ? "page" : undefined}
               className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-extrabold"
               style={!showChoose && (view.name as string) === "map"
-                ? { background: "var(--teal)", borderColor: "var(--teal)", color: "#fff" }
+                ? { background: "var(--teal-bg)", borderColor: "var(--ok-border)", color: "#fff" }
                 : { borderColor: "var(--border)", background: "var(--surface)" }}>
-              <Icon name="pinIcon" size={15} /> نقشهٔ گرامر
+              <Icon name="pinIcon" size={15} /> Carte de grammaire
             </button>
             <span className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-extrabold"
-              style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label={`${faNum(streak)} روز پیاپی`}>
-              <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: "var(--coral)" }} aria-hidden="true" />
-              {faNum(streak)} روز پیاپی
+              style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label={`${streak} jours`} data-fa={`${streak} روز پیاپی`}>
+              <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: "var(--coral-bg)" }} aria-hidden="true" />
+              {streak} jours
             </span>
-            <button type="button" onClick={() => setPin((p) => !p)} aria-pressed={pin}
-              aria-label={pin ? "خاموش‌کردن نمایش همیشگی ترجمهٔ فارسی" : "روشن‌کردن نمایش همیشگی ترجمهٔ فارسی"}
-              className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-extrabold"
-              style={pin
-                ? { background: "var(--coral)", borderColor: "var(--coral)", color: "#fff" }
-                : { borderColor: "var(--border)", background: "var(--surface)" }}>
-              <Icon name="pinIcon" size={15} /> ترجمهٔ فارسی {pin ? "همیشه" : "با نگه‌داشتن"}
-            </button>
             <button type="button" onClick={() => setNight((n) => !n)} aria-pressed={night}
-              aria-label={night ? "حالت روشن" : "حالت شب"}
+              aria-label={night ? "Mode jour" : "Mode nuit"} data-fa={night ? "حالت روشن" : "حالت شب"}
               className="grid h-9 w-9 place-items-center rounded-full border"
               style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
               <Icon name={night ? "sun" : "moon"} size={17} />
@@ -4450,7 +4637,6 @@ export function App() {
             onPick={(id) => { update({ ...learner, character: id }); setChoosing(false); go(chooseReturn ?? { name: "home" }); setChooseReturn(null); }} />
         ) : view.name === "home" && (
           <HomePath learner={learner} character={character} streak={streak}
-            pin={pin} onTogglePin={() => setPin((v) => !v)}
             night={night} onToggleNight={() => setNight((v) => !v)}
             onOpenUnit={(n) => go({ name: "unit", n })}
             onOpenLesson={(id) => go({ name: "lesson", id })}
@@ -4460,7 +4646,7 @@ export function App() {
         )}
         {!showChoose && view.name === "unit" && viewContent && viewUnit && (
           <UnitView key={viewContent.n} content={viewContent} unit={viewUnit} learner={learner} character={character}
-            streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
+            streak={streak}
             night={night} onToggleNight={() => setNight((v) => !v)}
             onHome={() => go({ name: "home" })} onOpenMap={() => go({ name: "map" })}
             onChangeCharacter={() => { setChooseReturn(view); setChoosing(true); }}
@@ -4475,7 +4661,7 @@ export function App() {
         )}
         {!showChoose && view.name === "deck" && viewContent && viewUnit && (
           <DeckView key={viewContent.n} content={viewContent} unit={viewUnit} learner={learner} onRate={rate}
-            character={character} streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
+            character={character} streak={streak}
             night={night} onToggleNight={() => setNight((v) => !v)}
             onHome={() => go({ name: "home" })} onOpenMap={() => go({ name: "map" })}
             onChangeCharacter={() => { setChooseReturn(view); setChoosing(true); }}
@@ -4483,7 +4669,7 @@ export function App() {
         )}
         {!showChoose && (view.name as string) === "map" && (
           <GrammarMapPage learner={learner} focusPointId={view.name === "map" ? view.focus : undefined} character={character}
-            streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
+            streak={streak}
             night={night} onToggleNight={() => setNight((v) => !v)}
             onHome={() => go({ name: "home" })}
             onChangeCharacter={() => { setChooseReturn(view); setChoosing(true); }}
@@ -4493,10 +4679,10 @@ export function App() {
         {!showChoose && view.name === "lesson" && lessonEntry && CITY_UNITS.has(lessonEntry.content.n) && (
           <CityLesson key={lessonEntry.lesson.id} lesson={lessonEntry.lesson}
             unitN={lessonEntry.content.n} unitTitle={lessonEntry.unit.title}
-            nextLesson={nextEntry ? { id: nextEntry.lesson.id, num: nextEntry.lesson.num, fa: nextEntry.lesson.fa } : null}
+            nextLesson={nextEntry ? { id: nextEntry.lesson.id, num: nextEntry.lesson.num, title: nextEntry.lesson.title, fa: nextEntry.lesson.fa } : null}
             learner={learner} character={character}
             media={lessonEntry.content.media[lessonEntry.lesson.mediaIndex] ?? lessonEntry.content.media[0]!}
-            streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
+            streak={streak}
             night={night} onToggleNight={() => setNight((v) => !v)}
             onRate={rate} onComplete={completeLesson}
             onBack={() => go({ name: "unit", n: lessonEntry.content.n })}
@@ -4517,12 +4703,7 @@ export function App() {
             anchorGrammar={anchorGrammar} />
         )}
 
-        {false && (<footer className="mx-auto w-full max-w-5xl px-4 pb-10 sm:px-6">
-          <p className="border-t-2 border-dashed pt-4 text-sm font-bold leading-relaxed" style={{ borderColor: "var(--border)", color: "var(--dim)" }}>
-            روش: سند و گفت‌وگو اول، کشف گرامر از مثال، تمرین و تولید بعد — با الهام از Édito، Odyssée و TV5Monde. همهٔ متن‌ها و تمرین‌ها اصلی‌اند؛ موسیقی، سریال و پادکست از منبع رسمی‌شان باز می‌شوند.
-          </p>
-        </footer>)}
       </div>
-    </PinCtx.Provider>
+    </>
   );
 }

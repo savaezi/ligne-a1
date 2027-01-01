@@ -1303,6 +1303,11 @@ registerArt({
   "le journaliste": "journalist", "l'acteur / l'actrice": "actor",
   "le numéro de téléphone": "phone+speech", "l'adresse e-mail": "envelope+computer",
   "arobase / point": "envelope+pin",
+  "je": "girl+speech", "tu": "boy+speech", "il / elle": "couple+speech",
+  "nous": "friends+speech", "vous": "family+hand", "ils / elles": "family+speech",
+  "être": "check+star", "prêt / prête": "flag+check",
+  "masculin / féminin": "boy+girl", "la nationalité": "globe+tag",
+  "la profession": "briefcase+tag", "avoir": "hand+heart", "la question": "question",
 });
 
 /* Unit 2 — Près de moi */
