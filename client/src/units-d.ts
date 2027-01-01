@@ -138,13 +138,13 @@ export const UNIT9: UnitContent = {
           ["Ils vont aux États-Unis.", "آن‌ها به آمریکا می‌روند.", "aux États-Unis"],
         ],
         notice: ["« En Italie », « au Canada », « aux États-Unis » : la règle ?", "قاعده چیست؟",
-          ["en + pays féminin, au + masculin, aux + pluriel", "en pour les pays proches", "au pour les grands pays"], 0, "کشور مؤنث en، مذکر au، جمع aux."],
-        rule: ["Pays féminin (souvent en -e) : en France, en Italie, en Iran. Pays masculin : au Canada, au Japon, au Maroc. Pays pluriel : aux États-Unis. Ville : à Paris, à Téhéran. Exception : au Mexique (masculin malgré -e).",
-          "کشور مؤنث (اغلب با e): en France, en Italie, en Iran. مذکر: au Canada, au Japon. جمع: aux États-Unis. شهر: à Paris."],
+          ["en + féminin ou voyelle, au + masculin, aux + pluriel", "en pour les pays proches", "au pour les grands pays"], 0, "کشور مؤنث یا شروع‌شده با حرف صدادار en، مذکر au، جمع aux."],
+        rule: ["Pays féminin (souvent en -e) : en France, en Italie. Pays qui commence par une voyelle : en Iran (l'Iran est masculin, mais on dit en Iran parce qu'il commence par une voyelle). Pays masculin : au Canada, au Japon, au Maroc. Pays pluriel : aux États-Unis. Ville : à Paris, à Téhéran. Exception : au Mexique (masculin malgré -e).",
+          "کشور مؤنث (اغلب با e): en France, en Italie. کشوری که با حرف صدادار شروع می‌شود: en Iran (ایران مذکر است ولی چون با حرف صدادار شروع می‌شود en Iran می‌گوییم). مذکر: au Canada, au Japon. جمع: aux États-Unis. شهر: à Paris."],
         table: {
           head: ["", "Pays", "Exemple"],
           rows: [
-            ["en + fém.", "la France, l'Italie, l'Iran", "en France, en Iran"],
+            ["en + fém. ou voyelle", "la France, l'Italie, l'Iran (masc.)", "en France, en Iran"],
             ["au + masc.", "le Canada, le Japon, le Maroc", "au Canada"],
             ["aux + pluriel", "les États-Unis", "aux États-Unis"],
             ["à + ville", "Paris, Téhéran, Dakar", "à Paris"],
@@ -153,7 +153,7 @@ export const UNIT9: UnitContent = {
         note: ["« Partir en voyage », « partir en vacances », mais « partir au travail ». Et pour le transport : en train, en avion, en bus, mais à pied, à vélo.",
           "partir en voyage و en vacances ولی partir au travail. وسیله: en train ولی à pied."],
         exercises: [
-          ["f", "Complète avec en, au ou aux.", "با en یا au یا aux کامل کن.", "Je vais ", " Iran. (pays féminin)", ["en"], "en Iran."],
+          ["f", "Complète avec en, au ou aux.", "با en یا au یا aux کامل کن.", "Je vais ", " Iran. (commence par une voyelle)", ["en"], "en Iran : l'Iran est masculin, mais il commence par une voyelle."],
           ["c", "« Elle va ___ Japon »", "جای خالی کدام است؟", ["en", "au", "aux"], 1, "le Japon مذکر: au Japon."],
           ["f", "Complète : ville.", "کامل کن: شهر.", "Nous allons ", " Paris.", ["à"], "à + شهر."],
           ["b", "Remets les mots en ordre.", "کلمه‌ها را مرتب کن.", ["voyage", "je", "en", "pars", "cet", "été"], "Je pars en voyage cet été", "Je pars en voyage cet été."],

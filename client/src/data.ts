@@ -426,12 +426,13 @@ export const LESSONS: Lesson[] = [
         answer: 0,
         why: "بعد از être برای شغل و ملیت حرف تعریف نمی‌آید: je suis architecte.",
       },
-      rule: { fr: "Être + nationalité ou profession, sans article : je suis français, elle est médecin. Pour les lieux : à + ville (à Paris), en + pays féminin (en France, en Iran), au + pays masculin (au Sénégal, au Japon).", fa: "être + ملیت یا شغل، بدون حرف تعریف. برای مکان: à + شهر، en + کشور مؤنث (en France, en Iran)، au + کشور مذکر (au Sénégal)." },
+      rule: { fr: "Être + nationalité ou profession, sans article : je suis français, elle est médecin. Pour les lieux : à + ville (à Paris), en + pays féminin (en France), en + pays qui commence par une voyelle (en Iran : l'Iran est masculin, mais on dit en Iran), au + pays masculin (au Sénégal, au Japon).", fa: "être + ملیت یا شغل، بدون حرف تعریف. برای مکان: à + شهر، en + کشور مؤنث (en France)، en + کشوری که با حرف صدادار شروع می‌شود (en Iran؛ ایران مذکر است ولی en Iran می‌گوییم)، au + کشور مذکر (au Sénégal)." },
       table: {
         head: ["lieu", "exemple", "phrase"],
         rows: [
           ["ville → à", "Paris, Téhéran, Dakar", "J'habite à Paris."],
-          ["pays féminin → en", "la France, l'Iran, l'Italie", "Je suis en France."],
+          ["pays féminin → en", "la France, la Belgique", "Je suis en France."],
+          ["pays en voyelle → en", "l'Iran (masculin), l'Italie", "J'habite en Iran."],
           ["pays masculin → au", "le Sénégal, le Japon, le Canada", "Elle travaille au Sénégal."],
           ["origine → de", "de Téhéran, d'Iran", "Je viens de Lyon."],
         ],
@@ -637,7 +638,7 @@ export const DECK: DeckWord[] = [
   d("Se présenter", "gentil / gentille", "مهربان", "Elle est très gentille.", "او خیلی مهربان است.", "heart", "#C9517F"),
   d("Se présenter", "content / contente", "خوشحال", "Je suis contente d'être ici.", "خوشحالم که اینجام.", "smile", "#E9B44C"),
   // Pays et nationalités
-  d("Pays et nationalités", "l'Iran", "ایران", "Je viens d'Iran.", "اهل ایرانم.", "globe", "#2E7D5B", "l'"),
+  d("Pays et nationalités", "l'Iran", "ایران", "J'habite en Iran.", "در ایران زندگی می‌کنم.", "globe", "#2E7D5B", "l'"),
   d("Pays et nationalités", "iranien / iranienne", "ایرانی", "Elle est iranienne.", "او ایرانی است.", "flag", "#2E7D5B"),
   d("Pays et nationalités", "la France", "فرانسه", "J'habite en France.", "در فرانسه زندگی می‌کنم.", "globe", "#2E6E9E", "la"),
   d("Pays et nationalités", "français / française", "فرانسوی", "Il est français.", "او فرانسوی است.", "flag", "#2E6E9E"),
