@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { api } from "./api";
+import { WordArt } from "./word-art";
 import {
   UNITS, UNIT1,
   type Lesson, type Vocab, type Exercise, type Media, type FrFa, type Unit, type UnitContent,
@@ -227,166 +228,6 @@ function Icon({ name, size = 20, strokeWidth = 1.9 }: { name: string; size?: num
   );
 }
 
-function Pictogram({ icon, color, size = 84 }: { icon: string; color: string; size?: number }) {
-  return (
-    <span className="relative grid place-items-center overflow-hidden rounded-xl" style={{ width: size, height: size, background: color }} aria-hidden="true">
-      <span className="absolute -bottom-4 -left-4 h-12 w-12 rounded-full bg-white/20" />
-      <span className="absolute -right-3 -top-5 h-10 w-10 rounded-full bg-black/10" />
-      <span className="relative text-white"><Icon name={icon} size={size * 0.52} strokeWidth={1.7} /></span>
-    </span>
-  );
-}
-
-/* Large, distinct original illustration per lesson 0.1 word — never a repeated icon.
-   Keyed by the French word; returns null for words without a scene yet. */
-function WordArt({ word, color }: { word: string; color: string }) {
-  const ink = "#17172B";
-  const baloo = "'Baloo 2','Vazirmatn',sans-serif";
-  const scene = (() => {
-    switch (word) {
-      case "la lettre": return (<>
-        <g transform="rotate(-10 58 74)"><rect x="30" y="38" width="56" height="72" rx="12" fill="#FFB000" /><text x="58" y="94" textAnchor="middle" fontSize="46" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>B</text></g>
-        <g transform="rotate(9 146 74)"><rect x="118" y="38" width="56" height="72" rx="12" fill="#00A676" /><text x="146" y="94" textAnchor="middle" fontSize="46" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>C</text></g>
-        <rect x="66" y="24" width="68" height="92" rx="14" fill="#FFFFFF" stroke={ink} strokeWidth="3.5" />
-        <text x="100" y="96" textAnchor="middle" fontSize="68" fontWeight="800" fill="#3D5AFE" fontFamily={baloo}>A</text>
-        <path d="M140 118 l34 -14 l6 12 l-30 16 l-12 3 z" fill="#FF5A4E" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-      </>);
-      case "l'alphabet": return (<>
-        {(["A", "B", "C", "D", "E", "F", "G", "H"] as const).map((ch, i) => {
-          const cols = ["#3D5AFE", "#FF5A4E", "#FFB000", "#00A676", "#8E5CF7", "#EC4899", "#0EA5E9", "#F97316"];
-          const x = 22 + (i % 4) * 42; const y = 24 + Math.floor(i / 4) * 52;
-          return (
-            <g key={ch} transform={`rotate(${i % 2 ? 3 : -3} ${x + 18} ${y + 22})`}>
-              <rect x={x} y={y} width="36" height="44" rx="9" fill={cols[i]} />
-              <text x={x + 18} y={y + 33} textAnchor="middle" fontSize="28" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>{ch}</text>
-            </g>
-          );
-        })}
-      </>);
-      case "le prénom": return (<>
-        <path d="M100 8 v18" stroke={ink} strokeWidth="4" strokeLinecap="round" />
-        <rect x="86" y="24" width="28" height="14" rx="6" fill="#FFB000" stroke={ink} strokeWidth="3" />
-        <rect x="38" y="38" width="124" height="86" rx="16" fill="#FFFFFF" stroke={ink} strokeWidth="3.5" />
-        <path d="M38 54 a16 16 0 0 1 16 -16 h92 a16 16 0 0 1 16 16 v10 h-124 z" fill="#FF5A4E" />
-        <text x="100" y="60" textAnchor="middle" fontSize="17" fontWeight="800" fill="#FFFFFF" fontFamily={baloo} letterSpacing="3">BONJOUR</text>
-        <path d="M58 86 h84 M58 104 h56" stroke="#3D5AFE" strokeWidth="6" strokeLinecap="round" opacity="0.55" />
-        <path d="M138 108 c-6 -8 -20 -3 -20 6 c0 8 12 13 20 19 c8 -6 20 -11 20 -19 c0 -9 -14 -14 -20 -6z" fill="#EC4899" transform="translate(-8 -14) scale(0.82)" />
-      </>);
-      case "le livre": return (<>
-        <path d="M100 34 c-16 -10 -38 -12 -58 -6 v84 c20 -6 42 -4 58 6 c16 -10 38 -12 58 -6 v-84 c-20 -6 -42 -4 -58 6z" fill="#3D5AFE" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" />
-        <path d="M100 42 c-14 -9 -34 -11 -50 -6 v68 c16 -5 36 -3 50 6 c14 -9 34 -11 50 -6 v-68 c-16 -5 -36 -3 -50 6z" fill="#FFFFFF" />
-        <path d="M100 42 v68" stroke="#D8DCF5" strokeWidth="3" />
-        <path d="M60 56 h30 M60 70 h30 M60 84 h22 M110 56 h30 M110 70 h30 M110 84 h22" stroke="#9AA3C7" strokeWidth="5" strokeLinecap="round" />
-        <path d="M132 34 v34 l8 -7 l8 7 v-34z" fill="#FF5A4E" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-        <path d="M34 24 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3z" fill="#FFB000" />
-      </>);
-      case "le cahier": return (<>
-        <rect x="52" y="16" width="96" height="110" rx="12" fill="#00A676" stroke={ink} strokeWidth="3.5" />
-        <rect x="66" y="28" width="70" height="86" rx="8" fill="#FFFFFF" />
-        <path d="M80 28 v86" stroke="#FF5A4E" strokeWidth="3" />
-        <path d="M88 48 h40 M88 64 h40 M88 80 h40 M88 96 h26" stroke="#7FB3E8" strokeWidth="4.5" strokeLinecap="round" />
-        {[34, 56, 78, 100].map((y) => (
-          <g key={y}><circle cx="52" cy={y} r="7" fill="none" stroke={ink} strokeWidth="3.5" /><circle cx="52" cy={y} r="2.4" fill={ink} /></g>
-        ))}
-        <path d="M146 104 l26 -34 l10 8 l-24 36 l-13 4z" fill="#FFB000" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-      </>);
-      case "le stylo": return (<>
-        <path d="M28 122 c30 -16 62 -18 96 -8" fill="none" stroke="#3D5AFE" strokeWidth="6" strokeLinecap="round" />
-        <circle cx="140" cy="112" r="5" fill="#3D5AFE" />
-        <g transform="rotate(38 104 66)">
-          <rect x="90" y="8" width="28" height="78" rx="12" fill="#3D5AFE" stroke={ink} strokeWidth="3.5" />
-          <rect x="90" y="30" width="28" height="10" fill="#FFB000" />
-          <path d="M90 86 h28 l-6 30 h-16z" fill="#F2C29B" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" />
-          <path d="M98 116 h12 l-6 14z" fill={ink} />
-          <rect x="114" y="16" width="7" height="34" rx="3.5" fill="#FF5A4E" stroke={ink} strokeWidth="2.5" />
-        </g>
-        <path d="M40 34 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3z" fill="#FFB000" />
-      </>);
-      case "le tableau": return (<>
-        <path d="M52 108 l-12 24 M148 108 l12 24 M100 108 v24" stroke="#8A5A2B" strokeWidth="7" strokeLinecap="round" />
-        <rect x="26" y="14" width="148" height="96" rx="10" fill="#14532D" stroke="#8A5A2B" strokeWidth="7" />
-        <text x="56" y="62" fontSize="40" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>A</text>
-        <text x="92" y="62" fontSize="40" fontWeight="800" fill="#FFE9A8" fontFamily={baloo}>B</text>
-        <text x="128" y="62" fontSize="40" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>é</text>
-        <path d="M44 82 c24 -6 48 4 72 -2 M44 96 h64" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.75" />
-        <rect x="128" y="100" width="30" height="9" rx="4" fill="#FF5A4E" />
-        <rect x="44" y="100" width="18" height="7" rx="3.5" fill="#FFFFFF" />
-      </>);
-      case "la classe": return (<>
-        <circle cx="168" cy="30" r="16" fill="#FFB000" stroke={ink} strokeWidth="3" />
-        <path d="M100 6 v22" stroke={ink} strokeWidth="4" strokeLinecap="round" />
-        <path d="M100 7 l26 7 l-26 7z" fill="#FF5A4E" stroke={ink} strokeWidth="2.5" strokeLinejoin="round" />
-        <path d="M34 52 L100 26 L166 52z" fill="#8E5CF7" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" />
-        <rect x="44" y="52" width="112" height="76" fill="#FFF3D6" stroke={ink} strokeWidth="3.5" />
-        <rect x="88" y="84" width="24" height="44" rx="10" fill="#3D5AFE" stroke={ink} strokeWidth="3" />
-        <circle cx="106" cy="107" r="3" fill="#FFFFFF" />
-        {[56, 122].map((x) => (
-          <g key={x}><rect x={x} y="64" width="22" height="26" rx="4" fill="#BFE3FF" stroke={ink} strokeWidth="3" /><path d={`M${x + 11} 64 v26 M${x} 77 h22`} stroke={ink} strokeWidth="2.5" /></g>
-        ))}
-        <path d="M26 128 h148" stroke="#00A676" strokeWidth="8" strokeLinecap="round" />
-        <circle cx="30" cy="104" r="16" fill="#00A676" stroke={ink} strokeWidth="3" /><path d="M30 116 v12" stroke="#8A5A2B" strokeWidth="5" strokeLinecap="round" />
-      </>);
-      case "le professeur": return (<>
-        <rect x="112" y="18" width="66" height="58" rx="8" fill="#14532D" stroke="#8A5A2B" strokeWidth="5" />
-        <text x="145" y="60" textAnchor="middle" fontSize="36" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>A</text>
-        <path d="M78 84 L116 52" stroke="#8E5CF7" strokeWidth="14" strokeLinecap="round" />
-        <circle cx="118" cy="50" r="7" fill="#F2C29B" />
-        <path d="M44 132 v-34 a22 22 0 0 1 44 0 v34z" fill="#8E5CF7" stroke={ink} strokeWidth="3.5" />
-        <path d="M46 96 L26 118" stroke="#8E5CF7" strokeWidth="14" strokeLinecap="round" />
-        <rect x="8" y="106" width="30" height="24" rx="4" fill="#FF5A4E" stroke={ink} strokeWidth="3" transform="rotate(-12 23 118)" />
-        <circle cx="66" cy="52" r="25" fill="#F2C29B" stroke={ink} strokeWidth="3" />
-        <circle cx="66" cy="26" r="11" fill="#3B2314" />
-        <path d="M42 50 a25 25 0 0 1 48 0 l0 -6 a25 20 0 0 0 -48 0z" fill="#3B2314" />
-        <g fill="none" stroke={ink} strokeWidth="3"><circle cx="56" cy="54" r="8" /><circle cx="76" cy="54" r="8" /><path d="M64 54 h4" /></g>
-        <path d="M58 68 q8 7 16 0" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
-        <circle cx="48" cy="64" r="4.5" fill="#FF9D8A" opacity="0.85" /><circle cx="84" cy="64" r="4.5" fill="#FF9D8A" opacity="0.85" />
-      </>);
-      case "l'élève": return (<>
-        <rect x="104" y="70" width="42" height="56" rx="16" fill="#FF5A4E" stroke={ink} strokeWidth="3.5" />
-        <rect x="116" y="92" width="20" height="22" rx="7" fill="#FFB000" stroke={ink} strokeWidth="3" />
-        <path d="M92 80 L128 34" stroke="#FFB000" strokeWidth="15" strokeLinecap="round" />
-        <circle cx="131" cy="30" r="8" fill="#C68642" />
-        <path d="M126 16 v-6 M136 18 l5 -5 M118 20 l-5 -5" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
-        <path d="M48 132 v-32 a24 24 0 0 1 48 0 v32z" fill="#FFB000" stroke={ink} strokeWidth="3.5" />
-        <path d="M50 98 L30 116" stroke="#FFB000" strokeWidth="15" strokeLinecap="round" />
-        <rect x="6" y="104" width="34" height="27" rx="4" fill="#3D5AFE" stroke={ink} strokeWidth="3" transform="rotate(10 23 117)" />
-        <path d="M14 112 h20 M14 120 h20" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" transform="rotate(10 23 117)" />
-        <circle cx="72" cy="54" r="25" fill="#C68642" stroke={ink} strokeWidth="3" />
-        <path d="M47 52 a25 25 0 0 1 50 0 l0 -8 a25 20 0 0 0 -50 0z" fill="#17172B" />
-        <circle cx="62" cy="56" r="3.4" fill={ink} /><circle cx="82" cy="56" r="3.4" fill={ink} />
-        <path d="M62 68 q10 9 20 0" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
-        <circle cx="54" cy="66" r="4.5" fill="#FF9D8A" opacity="0.8" /><circle cx="90" cy="66" r="4.5" fill="#FF9D8A" opacity="0.8" />
-      </>);
-      case "muet / muette": return (<>
-        <path d="M36 22 h104 a18 18 0 0 1 18 18 v44 a18 18 0 0 1 -18 18 h-58 l-26 24 v-24 h-20 a18 18 0 0 1 -18 -18 v-44 a18 18 0 0 1 18 -18z" fill="#FFFFFF" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" />
-        <text x="88" y="88" textAnchor="middle" fontSize="66" fontWeight="800" fill="#9AA3C7" opacity="0.45" fontFamily={baloo}>h</text>
-        <text x="122" y="52" fontSize="26" fontWeight="800" fill="#9AA3C7" fontFamily={baloo}>∅</text>
-        <circle cx="152" cy="104" r="24" fill="#FF5A4E" stroke={ink} strokeWidth="3.5" />
-        <path d="M140 96 l24 16 M164 96 l-24 16" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
-        <path d="M30 116 q10 -8 20 0" fill="none" stroke="#9AA3C7" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 9" />
-      </>);
-      case "l'accent": return (<>
-        <circle cx="92" cy="62" r="50" fill="#FFE9A8" />
-        <text x="92" y="102" textAnchor="middle" fontSize="92" fontWeight="800" fill={ink} fontFamily={baloo}>e</text>
-        <path d="M104 6 l26 20 l-12 12 l-24 -22z" fill="#FF5A4E" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-        <path d="M138 14 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4z" fill="#FFB000" />
-        {(["è", "ê", "ç"] as const).map((ch, i) => (
-          <g key={ch}>
-            <rect x={36 + i * 46} y="104" width="38" height="32" rx="9" fill={["#3D5AFE", "#00A676", "#8E5CF7"][i]} />
-            <text x={55 + i * 46} y="130" textAnchor="middle" fontSize="26" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>{ch}</text>
-          </g>
-        ))}
-      </>);
-      default: return null;
-    }
-  })();
-  if (!scene) return null;
-  return (
-    <span className="relative block h-full w-full overflow-hidden rounded-[18px]" style={{ background: `${color}26` }} aria-hidden="true">
-      <svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" className="block h-full w-full" role="presentation">{scene}</svg>
-    </span>
-  );
-}
 
 function GenderMark({ a }: { a?: "le" | "la" | "l'" }) {
   if (!a) return null;
@@ -549,7 +390,7 @@ function VocabGrid({ vocab }: { vocab: Vocab[] }) {
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" dir="ltr">
       {vocab.map((item) => (
         <li key={item.w} className="flex flex-col rounded-2xl border p-3" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-          <Pictogram icon={item.icon} color={item.c} size={76} />
+          <span className="block h-[92px] w-full"><WordArt word={item.w} color={item.c} /></span>
           <div className="mt-2.5 flex items-start justify-between gap-1">
             <p className="font-fr text-left text-[19px] font-semibold leading-tight">
               <GenderMark a={item.a} /> {item.a ? item.w.replace(/^(le |la |l')/, "") : item.w}
@@ -564,12 +405,13 @@ function VocabGrid({ vocab }: { vocab: Vocab[] }) {
 }
 
 /* flashcards with spaced review: weak words first, weak return in-session */
-function Flashcards({ items, strength, onRate, titleFa, bigArt = false }: {
+function Flashcards({ items, strength, onRate, titleFa, character = "sara" }: {
   items: { id: string; v: Vocab }[];
   strength: Record<string, number>;
   onRate: (id: string, known: boolean) => void;
   titleFa: string;
   bigArt?: boolean;
+  character?: CharId;
 }) {
   const [queue, setQueue] = useState<string[]>(() =>
     [...items].sort((x, y) => (strength[x.id] ?? 0) - (strength[y.id] ?? 0)).map((i) => i.id));
@@ -623,9 +465,7 @@ function Flashcards({ items, strength, onRate, titleFa, bigArt = false }: {
           <button type="button" onClick={() => setFlipped(true)} aria-label={`فلش‌کارت ${current.w}، برای دیدن معنی بزن`}
             className="flip-face flex w-full flex-col items-center justify-center gap-3 rounded-3xl border-2 p-5"
             style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-            {bigArt
-              ? <span className="block h-[118px] w-full max-w-[240px]"><WordArt word={current.w} color={current.c} /></span>
-              : <Pictogram icon={current.icon} color={current.c} size={92} />}
+            <span className="block h-[118px] w-full max-w-[240px]"><WordArt word={current.w} color={current.c} /></span>
             <span dir="ltr" className="font-fr text-center text-3xl font-semibold">
               <GenderMark a={current.a} /> {current.a ? current.w.replace(/^(le |la |l')/, "") : current.w}
             </span>
@@ -636,8 +476,8 @@ function Flashcards({ items, strength, onRate, titleFa, bigArt = false }: {
             style={{ borderColor: "var(--teal)", background: "var(--sage)" }}>
             <p className="text-3xl font-extrabold">{current.fa}</p>
             <div dir="ltr" className="flex items-center gap-2">
-              <Fr fr={current.ex} fa={current.exFa} className="text-lg" />
-              <AudioBtn text={current.ex} small label="پخش جملهٔ نمونه" />
+              <Fr fr={adaptName(current.ex, character)} fa={adaptName(current.exFa, character)} className="text-lg" />
+              <AudioBtn text={adaptName(current.ex, character)} small label="پخش جملهٔ نمونه" />
             </div>
           </div>
         </div>
@@ -669,7 +509,8 @@ function Flashcards({ items, strength, onRate, titleFa, bigArt = false }: {
 
 /* ---------------- exercises ---------------- */
 
-function ChoiceExercise({ q, options, answer, why }: { q: FrFa; options: string[]; answer: number; why: string }) {
+function ChoiceExercise({ q, options, answer, why, onAnswered }: { q: FrFa; options: string[]; answer: number; why: string; onAnswered?: () => void }) {
+  const moodCtx = useContext(MoodCtx);
   const [picked, setPicked] = useState<number | null>(null);
   return (
     <fieldset className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
@@ -679,7 +520,8 @@ function ChoiceExercise({ q, options, answer, why }: { q: FrFa; options: string[
         {options.map((opt, i) => {
           const state = picked === null ? "idle" : i === answer ? "right" : i === picked ? "wrong" : "idle";
           return (
-            <button key={opt} type="button" onClick={() => setPicked(i)} aria-pressed={picked === i}
+            <button key={opt} type="button" aria-pressed={picked === i}
+              onClick={() => { setPicked(i); moodCtx?.report(i === answer ? "happy" : "oops"); onAnswered?.(); }}
               className="font-fr rounded-xl border-2 px-4 py-2.5 text-left text-[17px] font-medium"
               style={{
                 borderColor: state === "right" ? "var(--teal)" : state === "wrong" ? "var(--coral)" : "var(--border)",
@@ -704,9 +546,14 @@ function ChoiceExercise({ q, options, answer, why }: { q: FrFa; options: string[
 const norm = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'");
 
 function FillExercise({ ex }: { ex: Extract<Exercise, { kind: "fill" }> }) {
+  const moodCtx = useContext(MoodCtx);
   const [value, setValue] = useState("");
   const [state, setState] = useState<null | boolean>(null);
-  const check = () => setState(ex.answer.some((a) => norm(a) === norm(value)));
+  const check = () => {
+    const ok = ex.answer.some((a) => norm(a) === norm(value));
+    setState(ok);
+    moodCtx?.report(ok ? "happy" : "oops");
+  };
   return (
     <div className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
@@ -732,6 +579,7 @@ function FillExercise({ ex }: { ex: Extract<Exercise, { kind: "fill" }> }) {
 }
 
 function BuildExercise({ ex }: { ex: Extract<Exercise, { kind: "build" }> }) {
+  const moodCtx = useContext(MoodCtx);
   const shuffled = useMemo(() => [...ex.words].sort((a, b) => (a.length * 7 + a.charCodeAt(0)) - (b.length * 7 + b.charCodeAt(0))), [ex]);
   const [picked, setPicked] = useState<string[]>([]);
   const [state, setState] = useState<null | boolean>(null);
@@ -739,23 +587,48 @@ function BuildExercise({ ex }: { ex: Extract<Exercise, { kind: "build" }> }) {
   const sentence = picked.length
     ? picked.join(" ").replace(/^./, (c) => c.toUpperCase()) + (ex.answer.endsWith("?") ? " ?" : ".")
     : "";
-  const check = () => setState(norm(sentence) === norm(ex.answer));
+  const check = () => {
+    const ok = norm(sentence) === norm(ex.answer);
+    setState(ok);
+    moodCtx?.report(ok ? "happy" : "oops");
+  };
+  const add = (w: string) => { setPicked((p) => [...p, w]); setState(null); };
   return (
     <div className="rounded-2xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
-      <div dir="ltr" className="mt-3 min-h-[52px] rounded-xl border-2 border-dashed px-3 py-2" style={{ borderColor: "var(--border)" }}
-        aria-label="جملهٔ ساخته‌شده">
-        <p className="font-fr text-left text-[19px] font-medium">{sentence || <span style={{ color: "var(--dim)" }}>…</span>}</p>
+      <p className="mt-1 text-sm font-bold" style={{ color: "var(--dim)" }}>بلوک‌های رنگی را بکش یا بزن تا جمله ساخته شود؛ برای برگرداندن یک بلوک رویش بزن.</p>
+      <div dir="ltr" className="mt-3 flex min-h-[58px] flex-wrap items-center gap-2 rounded-xl border-2 border-dashed px-3 py-2"
+        style={{ borderColor: "var(--border)" }} aria-label="جملهٔ ساخته‌شده"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); const w = e.dataTransfer.getData("text/plain"); if (w && remaining.includes(w)) add(w); }}>
+        {picked.length === 0 && <span style={{ color: "var(--dim)" }}>…</span>}
+        {picked.map((w, i) => {
+          const st = BLOCK_STYLE(w);
+          return (
+            <button key={`${w}-${i}`} type="button" onClick={() => { setPicked((p) => p.filter((_, k) => k !== i)); setState(null); }}
+              aria-label={`برگرداندن کلمهٔ ${w}`}
+              className="block-snap font-fr rounded-xl px-3.5 py-2 text-[18px] font-bold shadow-sm"
+              style={{ background: st.bg, color: st.fg }}>
+              {w}
+            </button>
+          );
+        })}
       </div>
+      {sentence && <p dir="ltr" className="font-fr mt-2 text-left text-[18px] font-medium" aria-live="polite">{sentence}</p>}
       <div dir="ltr" className="mt-3 flex flex-wrap gap-2">
-        {remaining.map((w, i) => (
-          <button key={`${w}-${i}`} type="button" onClick={() => { setPicked((p) => [...p, w]); setState(null); }}
-            aria-label={`افزودن کلمهٔ ${w}`}
-            className="font-fr rounded-full border-2 px-4 py-1.5 text-[17px] font-semibold"
-            style={{ borderColor: "var(--teal)", color: "var(--teal-dark)", background: "var(--surface)" }}>
-            {w}
-          </button>
-        ))}
+        {remaining.map((w, i) => {
+          const st = BLOCK_STYLE(w);
+          return (
+            <button key={`${w}-${i}`} type="button" draggable
+              onDragStart={(e) => e.dataTransfer.setData("text/plain", w)}
+              onClick={() => add(w)}
+              aria-label={`افزودن کلمهٔ ${w}`}
+              className="font-fr cursor-grab rounded-xl border-[3px] bg-white px-3.5 py-2 text-[18px] font-bold active:cursor-grabbing"
+              style={{ borderColor: st.bg, color: st.fg }}>
+              {w}
+            </button>
+          );
+        })}
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={check} disabled={picked.length !== ex.words.length}
@@ -782,6 +655,70 @@ function ExerciseView({ ex }: { ex: Exercise }) {
   return <BuildExercise ex={ex} />;
 }
 
+/* Grammar-example highlights. Marks are written in dictionary form, so when
+   the mark does not appear verbatim — a sentence-initial capital ("Tu es"
+   for mark "tu es") or a shorthand mark ("à / au", "ne…pas") — fall back to
+   highlighting the real words in the sentence, keeping their own casing.
+   Verbatim marks keep the original exact-split behaviour unchanged. */
+function markedSegments(fr: string, mark: string): { text: string; marked: boolean }[] {
+  if (!mark) return [{ text: fr, marked: false }];
+  if (fr.includes(mark)) {
+    const segments: { text: string; marked: boolean }[] = [];
+    fr.split(mark).forEach((part, i) => {
+      if (i > 0) segments.push({ text: mark, marked: true });
+      if (part) segments.push({ text: part, marked: false });
+    });
+    return segments;
+  }
+  const targets = mark === "ne…pas"
+    ? ["n'", "pas"]
+    : mark.split(/\s*\/\s*|\s*…\s*/).filter(Boolean);
+  const isLetter = (ch: string | undefined) => ch !== undefined && /\p{L}/u.test(ch);
+  const lower = fr.toLowerCase();
+  const ranges: [number, number][] = [];
+  for (const target of targets) {
+    const needle = target.toLowerCase();
+    let from = 0;
+    for (;;) {
+      const i = lower.indexOf(needle, from);
+      if (i === -1) break;
+      const end = i + needle.length;
+      // Word boundaries, so "tu" matches "Tu vas" but not inside "Salut".
+      // An edge that is not a letter (the apostrophe in "n'") needs no boundary.
+      const beforeOk = !isLetter(target[0]) || !isLetter(fr[i - 1]);
+      const afterOk = !isLetter(target[target.length - 1]) || !isLetter(fr[end]);
+      if (beforeOk && afterOk) ranges.push([i, end]);
+      from = i + 1;
+    }
+  }
+  if (ranges.length === 0) return [{ text: fr, marked: false }];
+  ranges.sort((a, b) => a[0] - b[0]);
+  const segments: { text: string; marked: boolean }[] = [];
+  let pos = 0;
+  for (const [start, end] of ranges) {
+    if (start < pos) continue;
+    if (start > pos) segments.push({ text: fr.slice(pos, start), marked: false });
+    segments.push({ text: fr.slice(start, end), marked: true });
+    pos = end;
+  }
+  if (pos < fr.length) segments.push({ text: fr.slice(pos), marked: false });
+  return segments;
+}
+
+function MarkedText({ fr, mark }: { fr: string; mark: string }) {
+  return (
+    <>
+      {markedSegments(fr, mark).map((seg, i) =>
+        seg.marked ? (
+          <mark key={i} className="rounded px-1 font-bold" style={{ background: "var(--mustard)", color: "#1D2731" }}>{seg.text}</mark>
+        ) : (
+          <span key={i}>{seg.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 function GrammarBlock({ lesson }: { lesson: Lesson }) {
   const g = lesson.grammar;
   const [ruleOpen, setRuleOpen] = useState(false);
@@ -790,21 +727,14 @@ function GrammarBlock({ lesson }: { lesson: Lesson }) {
       <div>
         <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>1 · Observe</p>
         <ul className="mt-2 space-y-2" dir="ltr">
-          {g.examples.map((e) => {
-            const parts = e.fr.split(e.mark);
-            return (
-              <li key={e.fr} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: "var(--sand)" }}>
-                <p className="font-fr flex-1 text-left text-[19px]">
-                  {parts.map((part, i) => (
-                    <span key={i}>{part}{i < parts.length - 1 && (
-                      <mark className="rounded px-1 font-bold" style={{ background: "var(--mustard)", color: "#1D2731" }}>{e.mark}</mark>
-                    )}</span>
-                  ))}
-                </p>
-                <AudioBtn text={e.fr} small label={`پخش ${e.fr}`} />
-              </li>
-            );
-          })}
+          {g.examples.map((e) => (
+            <li key={e.fr} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: "var(--sand)" }}>
+              <p className="font-fr flex-1 text-left text-[19px]">
+                <MarkedText fr={e.fr} mark={e.mark} />
+              </p>
+              <AudioBtn text={e.fr} small label={`پخش ${e.fr}`} />
+            </li>
+          ))}
         </ul>
         <p className="mt-2 text-sm font-bold" style={{ color: "var(--dim)" }}>این جمله‌ها از خود گفت‌وگو آمده‌اند؛ بخش زرد را نگاه کن.</p>
       </div>
@@ -925,16 +855,7 @@ function HoldSentence({ fr, fa, mark }: { fr: string; fa: string; mark: string }
   const press = (delay: number) => { clear(); timer.current = window.setTimeout(() => setShow(true), delay); };
   const release = () => { clear(); setShow(false); };
   useEffect(() => clear, []);
-  const parts = fr.split(mark);
-  const body = (
-    <>
-      {parts.map((part, i) => (
-        <span key={i}>{part}{i < parts.length - 1 && (
-          <mark className="rounded px-1 font-bold" style={{ background: "var(--mustard)", color: "#1D2731" }}>{mark}</mark>
-        )}</span>
-      ))}
-    </>
-  );
+  const body = <MarkedText fr={fr} mark={mark} />;
   if (pin) {
     return (
       <span dir="ltr" className="block text-left">
@@ -1775,12 +1696,99 @@ function VerbSystemPreview({ onOpenLesson }: { onOpenLesson: (id: string) => voi
   );
 }
 
-function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack }: {
+type SlimProps = {
+  character: CharId; streak: number; pin: boolean; onTogglePin: () => void;
+  night: boolean; onToggleNight: () => void; onHome: () => void;
+  onOpenMap?: () => void; onChangeCharacter: () => void;
+};
+
+/* slim bar shared by unit / deck / grammar-map pages */
+function SlimBar({ color, on, titleFr, titleFa, onBack, backLabel, slim }: {
+  color: string; on: string; titleFr: string; titleFa: string;
+  onBack: () => void; backLabel: string; slim: SlimProps;
+}) {
+  const c = charOf(slim.character);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const firstMenuRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (menuOpen) firstMenuRef.current?.focus(); }, [menuOpen]);
+  const closeMenu = () => { setMenuOpen(false); menuBtnRef.current?.focus(); };
+  return (
+    <div className="sticky top-2 z-30 mt-2">
+      <div className="relative flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-1.5 shadow-lg"
+        style={{ background: color, color: on }}>
+        <button type="button" onClick={onBack} aria-label={backLabel}
+          className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/20 px-3 py-2 font-extrabold">
+          <Icon name="back" size={18} /> <span className="hidden min-[420px]:inline">برگشت</span>
+        </button>
+        <p className="flex min-w-0 flex-1 items-baseline justify-center gap-1.5 whitespace-nowrap leading-tight" role="status">
+          <span dir="ltr" className="font-baloo whitespace-nowrap text-[15px] font-extrabold min-[480px]:text-[19px]">{titleFr}</span>
+          <span className="whitespace-nowrap text-[11px] font-bold opacity-90 min-[480px]:text-[13px]">{titleFa}</span>
+        </p>
+        <span className="block shrink-0" aria-hidden="true"><Traveller id={slim.character} mood="hello" size={30} /></span>
+        <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)}
+          aria-haspopup="menu" aria-expanded={menuOpen} aria-label="منوی صفحه"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white font-extrabold shadow" style={{ color: INK }}>
+          <Icon name={menuOpen ? "x" : "menu"} size={22} strokeWidth={2.4} />
+        </button>
+        {menuOpen && (
+          <>
+            <button type="button" aria-label="بستن منو" onClick={closeMenu} className="fixed inset-0 z-[-1] cursor-default" tabIndex={-1} />
+            <div role="menu" aria-label="منوی صفحه"
+              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); closeMenu(); } }}
+              className="menu-in absolute left-0 top-[calc(100%+10px)] z-40 w-[min(320px,88vw)] overflow-hidden rounded-[26px] border-[3px] bg-white shadow-2xl"
+              style={{ borderColor: "#E4E4F0", color: INK }}>
+              <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "#4A4A63" }}>
+                <span>{titleFa}</span><span>{faNum(slim.streak)} روز پیاپی</span>
+              </p>
+              <div className="p-2">
+                {slim.onOpenMap && (
+                  <button ref={firstMenuRef} type="button" role="menuitem"
+                    onClick={() => { setMenuOpen(false); slim.onOpenMap?.(); }}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="pinIcon" size={20} /> نقشهٔ گرامر <span dir="ltr" className="font-baloo text-sm">Carte de grammaire</span>
+                  </button>
+                )}
+                <button type="button" role="menuitemcheckbox" aria-checked={slim.pin} onClick={slim.onTogglePin}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                  <Icon name="pinIcon" size={20} />
+                  <span className="flex-1">ترجمهٔ فارسی همیشه نشان داده شود</span>
+                  <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: slim.pin ? "#00A676" : "#B9B9CC" }}>{slim.pin ? "روشن" : "خاموش"}</span>
+                </button>
+                <button type="button" role="menuitemcheckbox" aria-checked={slim.night} onClick={slim.onToggleNight}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                  <Icon name={slim.night ? "sun" : "moon"} size={20} />
+                  <span className="flex-1">حالت شب</span>
+                  <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: slim.night ? "#00A676" : "#B9B9CC" }}>{slim.night ? "روشن" : "خاموش"}</span>
+                </button>
+                <button type="button" role="menuitem"
+                  onClick={() => { setMenuOpen(false); slim.onChangeCharacter(); }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                  <Icon name="swap" size={20} /> تغییر مسافر ({c.fa})
+                </button>
+                <button type="button" role="menuitem"
+                  onClick={() => { setMenuOpen(false); slim.onHome(); }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                  <Icon name="house" size={20} /> برگشت به مسیر سفر
+                </button>
+              </div>
+              <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "#E4E4F0", color: "#4A4A63" }}>
+                راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید.
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack, ...slim }: {
   learner: Learner;
   focusPointId?: string;
   onOpenLesson: (id: string) => void;
   onBack: () => void;
-}) {
+} & SlimProps) {
   const nextEntry = ALL_LESSONS.find(({ lesson }) => !learner.done.includes(lesson.id));
   useEffect(() => {
     if (focusPointId) {
@@ -1792,20 +1800,19 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack }: {
   }, [focusPointId]);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6">
-      <button type="button" onClick={onBack} className="mt-4 flex items-center gap-1 font-extrabold" style={{ color: "var(--teal-dark)" }}>
-        <Icon name="back" size={18} /> برگشت به فهرست دوره
-      </button>
+    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+      <SlimBar color="#17172B" on="#FFFFFF" titleFr="Carte de grammaire" titleFa="نقشهٔ گرامر"
+        onBack={onBack} backLabel="برگشت به مسیر سفر" slim={slim} />
 
-      <header className="ruled mt-3 rounded-3xl border p-5 sm:p-8" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
-        <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.24em]" style={{ color: "var(--coral)" }}>
+      <header className="mt-4 rounded-[32px] p-5 shadow-lg sm:p-8" style={{ background: "#17172B", color: "#FFFFFF" }}>
+        <p dir="ltr" className="font-baloo text-left text-lg font-bold" style={{ color: "#FFB000" }}>
           D'abord la vue d'ensemble, ensuite les détails
         </p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3" dir="ltr">
-          <h2 className="font-display text-left text-5xl font-black leading-tight sm:text-6xl">
-            Carte de<br /><span style={{ color: "var(--teal)" }}>grammaire</span>
+          <h2 className="font-baloo text-left text-5xl font-extrabold leading-tight sm:text-6xl">
+            Carte de<br /><span style={{ color: "#FFB000" }}>grammaire</span>
           </h2>
-          <p dir="rtl" className="max-w-sm text-right text-lg font-bold leading-relaxed" style={{ color: "var(--dim)" }}>
+          <p dir="rtl" className="max-w-sm text-right text-lg font-bold leading-relaxed" style={{ color: "#D8D8EA" }}>
             نقشهٔ گرامر: اول تصویر کلی کل A1 را ببین، بعد در هر درس وارد جزئیات شو. هر نکته به درس خودش وصل است.
           </p>
         </div>
@@ -1969,9 +1976,9 @@ function PhonetiqueBlock({ lesson }: { lesson: Lesson }) {
   );
 }
 
-function ListeningBlock({ lesson, slow: slowProp }: { lesson: Lesson; slow?: boolean }) {
+function ListeningBlock({ lesson, slow: slowProp, character = "sara" }: { lesson: Lesson; slow?: boolean; character?: CharId }) {
   const moodCtx = useContext(MoodCtx);
-  const l = lesson.listening;
+  const l = { ...lesson.listening, lines: lesson.listening.lines.map((x) => adaptLine(x, character)) };
   const [playing, setPlaying] = useState(false);
   const [slowLocal, setSlowLocal] = useState(false);
   const slow = slowProp ?? slowLocal;
@@ -2053,8 +2060,13 @@ function ListeningBlock({ lesson, slow: slowProp }: { lesson: Lesson; slow?: boo
   );
 }
 
-function ProductionBlock({ lesson }: { lesson: Lesson }) {
-  const p = lesson.production;
+function ProductionBlock({ lesson, character = "sara" }: { lesson: Lesson; character?: CharId }) {
+  const raw = lesson.production;
+  const p = {
+    speak: adaptFrFa(raw.speak, character), variant: adaptFrFa(raw.variant, character),
+    write: adaptFrFa(raw.write, character), checklist: raw.checklist.map((c) => adaptFrFa(c, character)),
+    model: adaptSelf(raw.model, character),
+  };
   const [text, setText] = useState("");
   const [checks, setChecks] = useState<boolean[]>(p.checklist.map(() => false));
   const [modelOpen, setModelOpen] = useState(false);
@@ -2391,26 +2403,26 @@ function LessonView({ content, unit, lesson, next, learner, onRate, onComplete, 
 
 /* ---------------- deck page ---------------- */
 
-function DeckView({ content, unit, learner, onRate, onBack }: {
+function DeckView({ content, unit, learner, onRate, onBack, ...slim }: {
   content: UnitContent;
   unit: Unit;
   learner: Learner;
   onRate: (id: string, known: boolean) => void;
   onBack: () => void;
-}) {
+} & SlimProps) {
+  const col = CITY[content.n]!;
   const [group, setGroup] = useState<string>("همه");
   const items = content.deck.filter((w) => group === "همه" || w.group === group)
     .map((w) => ({ id: w.id, v: w as Vocab }));
   const known = content.deck.filter((w) => (learner.strength[w.id] ?? 0) > 0).length;
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 pb-20 sm:px-6">
-      <button type="button" onClick={onBack} className="mt-4 flex items-center gap-1 font-extrabold" style={{ color: "var(--teal-dark)" }}>
-        <Icon name="back" size={18} /> برگشت به واحد {faNum(content.n)}
-      </button>
-      <header className="mt-3 rounded-3xl border p-5 sm:p-8" style={{ borderColor: "var(--border)", background: unit.tint }}>
-        <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.24em]" style={{ color: "var(--teal-dark)" }}>Unité {content.n} · {unit.title} · Cartes de vocabulaire</p>
-        <h2 dir="ltr" className="font-display mt-1 text-left text-4xl font-black sm:text-5xl">Les mots de l'unité</h2>
-        <p className="mt-2 font-bold" style={{ color: "var(--dim)" }}>
+    <main className="mx-auto w-full max-w-4xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+      <SlimBar color={col.color} on={col.on} titleFr="Les mots" titleFa="واژه‌های واحد"
+        onBack={onBack} backLabel={`برگشت به واحد ${faNum(content.n)}`} slim={slim} />
+      <header className="mt-4 rounded-[32px] p-5 shadow-lg sm:p-8" style={{ background: col.color, color: col.on }}>
+        <p dir="ltr" className="font-baloo text-left text-lg font-bold">Unité {content.n} · {unit.title} · Cartes de vocabulaire</p>
+        <h2 dir="ltr" className="font-baloo mt-1 text-left text-4xl font-extrabold sm:text-5xl">Les mots de l'unité</h2>
+        <p className="mt-2 font-bold">
           {faNum(content.deck.length)} واژهٔ گستردهٔ واحد {faNum(content.n)} ({content.deckFa})، گروه‌بندی‌شده. کلمه‌های ضعیف اول می‌آیند و همان‌ها در مرور برمی‌گردند.
           تا حالا {faNum(known)} واژه را بلد بوده‌ای.
         </p>
@@ -2420,14 +2432,14 @@ function DeckView({ content, unit, learner, onRate, onBack }: {
           <button key={g} type="button" onClick={() => setGroup(g)} aria-pressed={group === g}
             className="rounded-full border-2 px-4 py-2 font-extrabold"
             style={group === g
-              ? { background: "var(--teal)", borderColor: "var(--teal)", color: "#fff" }
-              : { borderColor: "var(--border)", color: "var(--dim)" }}>
+              ? { background: col.color, borderColor: col.color, color: col.on }
+              : { borderColor: "#E4E4F0", color: "#4A4A63", background: "#FFFFFF" }}>
             {g === "همه" ? "همهٔ گروه‌ها" : <span dir="ltr" className="font-fr">{g}</span>}
           </button>
         ))}
       </div>
-      <section className="mt-5 rounded-2xl border p-4 sm:p-6" style={{ borderColor: "var(--border)", background: "var(--surface)" }} aria-label="تمرین فلش‌کارت واحد">
-        <Flashcards key={group} items={items} strength={learner.strength} onRate={onRate}
+      <section className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-6" style={{ borderColor: "#E4E4F0" }} aria-label="تمرین فلش‌کارت واحد">
+        <Flashcards key={group} items={items} strength={learner.strength} onRate={onRate} character={slim.character}
           titleFa={group === "همه" ? "همهٔ واژه‌های واحد" : `گروه ${group}`} />
       </section>
       <section className="mt-5" aria-label="فهرست واژه‌ها">
@@ -2440,7 +2452,7 @@ function DeckView({ content, unit, learner, onRate, onBack }: {
 
 /* ---------------- unit page ---------------- */
 
-function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, onProjet, onUnitBilan }: {
+function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, onProjet, onUnitBilan, ...slim }: {
   content: UnitContent;
   unit: Unit;
   learner: Learner;
@@ -2449,7 +2461,8 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
   onBack: () => void;
   onProjet: (done: boolean) => void;
   onUnitBilan: (score: number) => void;
-}) {
+} & SlimProps) {
+  const col = CITY[content.n]!;
   const [answers, setAnswers] = useState<(number | null)[]>(content.bilan.map(() => null));
   const [projetSteps, setProjetSteps] = useState<boolean[]>(content.projet.steps.map(() => false));
   const score = content.bilan.filter((q, i) => answers[i] === q.answer).length;
@@ -2460,25 +2473,24 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
   const savedBilan = learner.unitBilan[String(content.n)];
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6">
-      <button type="button" onClick={onBack} className="mt-4 flex items-center gap-1 font-extrabold" style={{ color: "var(--teal-dark)" }}>
-        <Icon name="back" size={18} /> فهرست دوره
-      </button>
-      <header className="ruled mt-3 overflow-hidden rounded-3xl border" style={{ borderColor: "var(--border)", background: unit.tint }}>
+    <main className="mx-auto w-full max-w-5xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+      <SlimBar color={col.color} on={col.on} titleFr={`Unité ${content.n} · ${unit.title}`} titleFa={unit.fa}
+        onBack={onBack} backLabel="برگشت به مسیر سفر" slim={slim} />
+      <header className="mt-4 overflow-hidden rounded-[32px] shadow-lg" style={{ background: col.color, color: col.on }}>
         <div className="flex items-start justify-between gap-4 p-5 sm:p-8" dir="ltr">
           <div className="text-left">
-            <p className="font-code text-[11px] font-bold uppercase tracking-[0.24em]" style={{ color: "var(--teal-dark)" }}>Unité {content.n}</p>
-            <h2 className="font-display mt-1 whitespace-nowrap text-4xl font-black leading-none sm:text-6xl">{unit.title}</h2>
-            <p dir="rtl" className="mt-1 text-right text-lg font-bold" style={{ color: "var(--dim)" }}>{unit.fa}</p>
+            <p className="font-baloo text-lg font-bold">Unité {content.n}</p>
+            <h2 className="font-baloo mt-1 text-4xl font-extrabold leading-none sm:text-6xl">{unit.title}</h2>
+            <p dir="rtl" className="mt-1 text-right text-lg font-bold">{unit.fa}</p>
             <div className="mt-3 max-w-xl">
               <FrFaText t={unit.goal} className="text-[19px] font-medium" />
             </div>
           </div>
-          <span className="font-display text-[110px] font-black leading-none sm:text-[150px]" style={{ color: unit.color, opacity: 0.3 }} aria-hidden="true">{content.n}</span>
+          <span className="font-baloo text-[110px] font-extrabold leading-none sm:text-[150px]" style={{ color: col.on, opacity: 0.28 }} aria-hidden="true">{content.n}</span>
         </div>
         <div className="flex flex-wrap gap-2 px-5 pb-5 sm:px-8" dir="rtl">
-          <span className="rounded-full px-3 py-1 text-sm font-extrabold" style={{ background: "var(--surface)" }}>{faNum(doneCount)} از {faNum(content.lessons.length)} درس تمام شده</span>
-          <span className="rounded-full px-3 py-1 text-sm font-extrabold" style={{ background: "var(--surface)" }}>{faNum(known)} از {faNum(content.deck.length)} واژه بلدی</span>
+          <span className="rounded-full px-3 py-1 text-sm font-extrabold" style={{ background: "#FFFFFF", color: INK }}>{faNum(doneCount)} از {faNum(content.lessons.length)} درس تمام شده</span>
+          <span className="rounded-full px-3 py-1 text-sm font-extrabold" style={{ background: "#FFFFFF", color: INK }}>{faNum(known)} از {faNum(content.deck.length)} واژه بلدی</span>
           {projetDone && (
             <span className="rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: "var(--coral)" }}>پروژه انجام شده</span>
           )}
@@ -2500,13 +2512,13 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
                 <button type="button" onClick={() => onOpenLesson(lesson.id)}
                   aria-label={`درس ${lesson.num}: ${lesson.fa}${done ? "، تمام‌شده" : ""}`}
                   className="flex w-full items-center gap-4 rounded-2xl border p-4 text-right sm:p-5"
-                  style={{ borderColor: done ? "var(--teal)" : "var(--border)", background: "var(--surface)" }}>
-                  <span className="font-display grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-2xl font-black text-white"
-                    style={{ background: done ? "var(--teal)" : "var(--coral)" }} aria-hidden="true">
+                  style={{ borderColor: done ? "#00A676" : "#E4E4F0", background: "#FFFFFF" }}>
+                  <span className="font-baloo grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-2xl font-extrabold"
+                    style={{ background: done ? "#00A676" : col.color, color: done ? "#FFFFFF" : col.on }} aria-hidden="true">
                     {done ? <Icon name="check" size={26} /> : lesson.num.split(".")[1]}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span dir="ltr" className="font-display block text-left text-2xl font-bold leading-tight">
+                    <span dir="ltr" className="font-baloo block text-left text-2xl font-bold leading-tight">
                       <span className="font-code text-sm font-bold" style={{ color: "var(--dim)" }}>{lesson.num}</span> {lesson.title}
                     </span>
                     <span className="mt-0.5 block font-bold" style={{ color: "var(--dim)" }}>
@@ -2521,16 +2533,16 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
         </ol>
       </section>
 
-      <section aria-label="فلش‌کارت‌های واحد" className="mt-6 rounded-3xl border p-5 sm:p-6" style={{ borderColor: "var(--border)", background: "var(--sky)" }}>
+      <section aria-label="فلش‌کارت‌های واحد" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: col.color }}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-xl">
-            <h3 dir="ltr" className="font-display text-left text-3xl font-bold">Les mots de l'unité</h3>
+            <h3 dir="ltr" className="font-baloo text-left text-3xl font-bold">Les mots de l'unité</h3>
             <p className="mt-1 font-bold" style={{ color: "var(--dim)" }}>
               {faNum(content.deck.length)} فلش‌کارت گسترده‌تر از درس‌ها: {content.deckFa}. مرور بر اساس ضعف توست.
             </p>
           </div>
           <button type="button" onClick={onOpenDeck}
-            className="flex items-center gap-2 rounded-full px-6 py-3 text-lg font-extrabold text-white" style={{ background: "var(--teal)" }}>
+            className="flex items-center gap-2 rounded-full px-6 py-3 text-lg font-extrabold" style={{ background: col.color, color: col.on }}>
             <Icon name="cards" size={20} /> تمرین فلش‌کارت
           </button>
         </div>
@@ -2544,18 +2556,18 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
         </div>
       </section>
 
-      <section aria-label="نکتهٔ فرهنگی" className="mt-8 rounded-3xl border p-5 sm:p-6" style={{ borderColor: "var(--border)", background: "var(--sand)" }}>
+      <section aria-label="نکتهٔ فرهنگی" className="mt-8 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: "#E4E4F0" }}>
         <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: "var(--coral)" }}>Culture</p>
-        <h3 dir="ltr" className="font-display mt-1 text-left text-3xl font-bold">{content.culture.title.fr}</h3>
+        <h3 dir="ltr" className="font-baloo mt-1 text-left text-3xl font-bold">{content.culture.title.fr}</h3>
         <p className="font-bold" style={{ color: "var(--dim)" }}>{content.culture.title.fa} — روی هر پاراگراف نگه دار تا فارسی‌اش بیاید.</p>
         <div className="mt-4 space-y-3">
           {content.culture.body.map((p) => <FrFaText key={p.fr} t={p} block className="text-[18px] leading-relaxed" />)}
         </div>
       </section>
 
-      <section aria-label="پروژهٔ واحد" className="mt-6 rounded-3xl border p-5 sm:p-6" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+      <section aria-label="پروژهٔ واحد" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: "#E4E4F0" }}>
         <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: "var(--coral)" }}>Projet</p>
-        <h3 dir="ltr" className="font-display mt-1 text-left text-3xl font-bold">{content.projet.title.fr}</h3>
+        <h3 dir="ltr" className="font-baloo mt-1 text-left text-3xl font-bold">{content.projet.title.fr}</h3>
         <p className="font-bold" style={{ color: "var(--dim)" }}>{content.projet.title.fa}</p>
         <ol className="mt-4 space-y-3">
           {content.projet.steps.map((s, i) => (
@@ -2574,9 +2586,9 @@ function UnitView({ content, unit, learner, onOpenLesson, onOpenDeck, onBack, on
         </button>
       </section>
 
-      <section aria-label="آزمون پایانی واحد" className="mt-6 rounded-3xl border p-5 sm:p-6" style={{ borderColor: "var(--border)", background: "var(--sage)" }}>
+      <section aria-label="آزمون پایانی واحد" className="mt-6 rounded-[28px] border-[3px] bg-white p-5 sm:p-6" style={{ borderColor: col.color }}>
         <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: "var(--teal-dark)" }}>Bilan · DELF A1 style</p>
-        <h3 dir="ltr" className="font-display mt-1 text-left text-3xl font-bold">Bilan de l'unité {content.n}</h3>
+        <h3 dir="ltr" className="font-baloo mt-1 text-left text-3xl font-bold">Bilan de l'unité {content.n}</h3>
         <p className="font-bold" style={{ color: "var(--dim)" }}>شش سؤال از هر چهار درس، بدون کمک.</p>
         <div className="mt-4 space-y-3">
           {content.bilan.map((q, i) => (
@@ -2813,7 +2825,7 @@ function Traveller({ id, mood = "hello", size = 120 }: { id: CharId; mood?: Mood
    Later lessons reuse this with their own variant/colour. */
 function IntroScene({ color, variant, character, mood, kicker, title, subtitle, quote, quoteFa }: {
   color: string;
-  variant: "classroom" | "city";
+  variant: SceneVariant;
   character: CharId;
   mood: Mood;
   kicker: string;
@@ -2827,7 +2839,7 @@ function IntroScene({ color, variant, character, mood, kicker, title, subtitle, 
     <div className="overflow-hidden rounded-[32px] shadow-lg" style={{ background: color }}>
       <div className="relative">
         <svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" className="block h-[248px] w-full sm:h-[340px]"
-          role="img" aria-label={variant === "classroom" ? "تصویر کلاس درس با تخته و پنجره" : "تصویر خیابان شهر"}>
+          role="img" aria-label={variant === "classroom" ? "تصویر کلاس درس با تخته و پنجره" : "تصویر شهر این واحد"}>
           {variant === "classroom" ? (<>
             <rect width="800" height="400" fill={color} />
             <rect y="318" width="800" height="82" fill="#17172B" opacity="0.22" />
@@ -2913,25 +2925,51 @@ function Suitcase({ count, total, bounce }: { count: number; total: number; boun
   );
 }
 
-/* character-aware name + agreement substitution (mechanism for later lessons) */
+/* character-aware name + agreement substitution: a female traveller takes
+   Sara's lines, a male traveller takes Hugo's; the other protagonist stays
+   as partner. Self-description models adapt gender agreement too. */
+const FEM_TO_MASC: [string, string][] = [
+  ["étudiante", "étudiant"], ["contente", "content"], ["Enchantée", "Enchanté"], ["enchantée", "enchanté"],
+  ["iranienne", "iranien"], ["française", "français"], ["sénégalaise", "sénégalais"], ["prête", "prêt"],
+  ["arrivée", "arrivé"], ["fatiguée", "fatigué"], ["heureuse", "heureux"], ["seule", "seul"], ["sûre", "sûr"], ["désolée", "désolé"], ["mariée", "marié"],
+  ["invitée", "invité"], ["occupée", "occupé"], ["intéressée", "intéressé"], ["allée", "allé"],
+  ["venue", "venu"], ["partie", "parti"], ["restée", "resté"], ["née", "né"], ["professeure", "professeur"],
+  ["actrice", "acteur"], ["musicienne", "musicien"], ["boulangère", "boulanger"], ["vendeuse", "vendeur"],
+  ["voisine", "voisin"], ["amie", "ami"], ["gentille", "gentil"], ["sportive", "sportif"],
+  ["créative", "créatif"], ["sérieuse", "sérieux"], ["travailleuse", "travailleur"], ["chanteuse", "chanteur"],
+  ["danseuse", "danseur"], ["cuisinière", "cuisinier"], ["infirmière", "infirmier"], ["ingénieure", "ingénieur"],
+  ["préférée", "préféré"], ["préparée", "préparé"], ["terminée", "terminé"], ["commencée", "commencé"],
+  ];
+function swapWord(text: string, from: string, to: string): string {
+  if (from === to) return text;
+  return text.replace(new RegExp(`(?<![A-Za-zÀ-ÿ])${from}(?![A-Za-zÀ-ÿ])`, "g"), to);
+}
+function adaptName(text: string, id: CharId): string {
+  const c = charOf(id);
+  let t = text;
+  if (c.gender === "f") t = t.replaceAll("Sara", c.name).replaceAll("سارا", c.fa);
+  else t = t.replaceAll("Hugo", c.name).replaceAll("هوگو", c.fa)
+    .replaceAll("H-U-G-O", [...c.name.toUpperCase()].join("-"));
+  return t;
+}
+/** For texts the learner says about themselves (production model, checklist). */
+function adaptSelf(text: string, id: CharId): string {
+  const c = charOf(id);
+  let t = text.replaceAll("Sara", c.name).replaceAll("Hugo", c.name)
+    .replaceAll("سارا", c.fa).replaceAll("هوگو", c.fa)
+    .replaceAll("S-A-R-A", [...c.name.toUpperCase()].join("-"))
+    .replaceAll("H-U-G-O", [...c.name.toUpperCase()].join("-"));
+  if (c.gender === "m") for (const [f, m] of FEM_TO_MASC) t = swapWord(t, f, m);
+  else for (const [f, m] of FEM_TO_MASC) if (f !== m) t = swapWord(t, m, f);
+  return t;
+}
+const adaptFrFa = (t: FrFa, id: CharId): FrFa => ({ fr: adaptSelf(t.fr, id), fa: adaptSelf(t.fa, id) });
 function adaptLine(line: { who: string; fr: string; fa: string }, id: CharId) {
   const c = charOf(id);
-  let { who, fr, fa } = line;
-  if (c.gender === "f") {
-    if (who === "Sara") who = c.name;
-    fr = fr.replaceAll("Sara", c.name);
-    fa = fa.replaceAll("سارا", c.fa);
-  } else {
-    if (who === "Hugo") who = c.name;
-    if (c.id === "nima" && fr.includes("H-U-G-O")) {
-      fr = "Et mon prénom, N-I-M-A. C'est correct ?";
-      fa = "و اسم من، N-I-M-A. درست است؟";
-    } else {
-      fr = fr.replaceAll("Hugo", c.name).replaceAll("H-U-G-O", [...c.name.toUpperCase()].join("-"));
-      fa = fa.replaceAll("هوگو", c.fa);
-    }
-  }
-  return { who, fr, fa };
+  let who = line.who;
+  if (c.gender === "f" && who === "Sara") who = c.name;
+  if (c.gender === "m" && who === "Hugo") who = c.name;
+  return { who, fr: adaptName(line.fr, id), fa: adaptName(line.fa, id) };
 }
 const readyFr = (id: CharId) => (charOf(id).gender === "f" ? "prête" : "prêt");
 const spelled = (id: CharId) => [...charOf(id).name.toUpperCase()].join("-");
@@ -3009,16 +3047,25 @@ function ChooseScreen({ current, onPick, onCancel }: {
 }
 
 
-function HomePath({ learner, character, streak, onOpenUnit, onOpenLesson, onOpenMap, onOpenDeck, onChangeCharacter }: {
+function HomePath({ learner, character, streak, pin, onTogglePin, night, onToggleNight, onOpenUnit, onOpenLesson, onOpenMap, onOpenDeck, onChangeCharacter }: {
   learner: Learner;
   character: CharId;
   streak: number;
+  pin: boolean;
+  onTogglePin: () => void;
+  night: boolean;
+  onToggleNight: () => void;
   onOpenUnit: (n: number) => void;
   onOpenLesson: (id: string) => void;
   onOpenMap: () => void;
   onOpenDeck: (n: number) => void;
   onChangeCharacter: () => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const firstMenuRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (menuOpen) firstMenuRef.current?.focus(); }, [menuOpen]);
+  const closeMenu = () => { setMenuOpen(false); menuBtnRef.current?.focus(); };
   const c = charOf(character);
   const doneCount = ALL_LESSONS.filter(({ lesson }) => learner.done.includes(lesson.id)).length;
   const nextEntry = ALL_LESSONS.find(({ lesson }) => !learner.done.includes(lesson.id)) ?? ALL_LESSONS[ALL_LESSONS.length - 1]!;
@@ -3050,6 +3097,87 @@ function HomePath({ learner, character, streak, onOpenUnit, onOpenLesson, onOpen
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pb-20 sm:px-6" style={{ color: INK }}>
+      {/* slim home bar: mark · progress · menu (same pattern as lessons) */}
+      <div className="sticky top-2 z-30 mt-2">
+        <div className="relative flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-1.5 shadow-lg"
+          style={{ background: city.color, color: city.on }}>
+          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            aria-label="Ligne A1، بالای صفحهٔ خانه"
+            className="flex shrink-0 items-center rounded-full bg-white/20 px-3.5 py-2">
+            <span dir="ltr" className="font-baloo text-lg font-extrabold">Ligne A1</span>
+          </button>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="leading-tight" role="status"
+              aria-label={`${faNum(doneCount)} درس از ${faNum(ALL_LESSONS.length)} درس تمام شده است`}>
+              <span dir="ltr" className="font-baloo whitespace-nowrap text-[15px] font-extrabold min-[480px]:text-[19px]">
+                {doneCount}/{ALL_LESSONS.length} leçons
+              </span>
+              <span className="mr-1.5 whitespace-nowrap text-[11px] font-bold opacity-90 min-[480px]:text-[13px]">
+                {faNum(doneCount)} از {faNum(ALL_LESSONS.length)} درس
+              </span>
+            </p>
+            <span className="mx-auto mt-1 block h-2 w-32 overflow-hidden rounded-full bg-white/35" aria-hidden="true">
+              <span className="block h-full rounded-full bg-white transition-all"
+                style={{ width: `${Math.round((doneCount / ALL_LESSONS.length) * 100)}%` }} />
+            </span>
+          </div>
+          <span className="block shrink-0" aria-hidden="true">
+            <Traveller id={character} mood="hello" size={30} />
+          </span>
+          <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)}
+            aria-haspopup="menu" aria-expanded={menuOpen} aria-label="منوی خانه"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white font-extrabold shadow"
+            style={{ color: INK }}>
+            <Icon name={menuOpen ? "x" : "menu"} size={22} strokeWidth={2.4} />
+          </button>
+          {menuOpen && (
+            <>
+              <button type="button" aria-label="بستن منو" onClick={closeMenu}
+                className="fixed inset-0 z-[-1] cursor-default" tabIndex={-1} />
+              <div role="menu" aria-label="منوی خانه"
+                onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); closeMenu(); } }}
+                className="menu-in absolute left-0 top-[calc(100%+10px)] z-40 w-[min(320px,88vw)] overflow-hidden rounded-[26px] border-[3px] bg-white shadow-2xl"
+                style={{ borderColor: "#E4E4F0", color: INK }}>
+                <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "#4A4A63" }}>
+                  <span>{faNum(doneCount)} درس از {faNum(ALL_LESSONS.length)} درس تمام شده است</span>
+                  <span>{faNum(streak)} روز پیاپی</span>
+                </p>
+                <div className="p-2">
+                  <button ref={firstMenuRef} type="button" role="menuitem"
+                    onClick={() => { setMenuOpen(false); onOpenMap(); }}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="pinIcon" size={20} /> نقشهٔ گرامر <span dir="ltr" className="font-baloo text-sm">Carte de grammaire</span>
+                  </button>
+                  <button type="button" role="menuitemcheckbox" aria-checked={pin} onClick={onTogglePin}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="pinIcon" size={20} />
+                    <span className="flex-1">ترجمهٔ فارسی همیشه نشان داده شود</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: pin ? "#00A676" : "#B9B9CC" }}>
+                      {pin ? "روشن" : "خاموش"}
+                    </span>
+                  </button>
+                  <button type="button" role="menuitemcheckbox" aria-checked={night} onClick={onToggleNight}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name={night ? "sun" : "moon"} size={20} />
+                    <span className="flex-1">حالت شب</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: night ? "#00A676" : "#B9B9CC" }}>
+                      {night ? "روشن" : "خاموش"}
+                    </span>
+                  </button>
+                  <button type="button" role="menuitem"
+                    onClick={() => { setMenuOpen(false); onChangeCharacter(); }}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="swap" size={20} /> تغییر مسافر ({c.fa})
+                  </button>
+                </div>
+                <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "#E4E4F0", color: "#4A4A63" }}>
+                  راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید.
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
       <header className="mt-4 overflow-hidden rounded-[32px] p-5 sm:p-7" style={{ background: city.color, color: city.on }}>
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
@@ -3059,9 +3187,10 @@ function HomePath({ learner, character, streak, onOpenUnit, onOpenLesson, onOpen
             <h2 dir="ltr" className="font-baloo mt-1 text-left text-4xl font-extrabold leading-tight sm:text-5xl">
               Bonjour, {c.name}&nbsp;!
             </h2>
-            <p className="mt-1.5 font-extrabold">
-              {c.fa} {c.gender === "f" ? "آمادهٔ ادامهٔ سفر است" : "آمادهٔ ادامهٔ سفر است"} · {faNum(doneCount)} از {faNum(ALL_LESSONS.length)} درس تمام شده
-              {streak > 0 ? ` · ${faNum(streak)} روز پیاپی` : ""}
+            <p className="mt-1.5 font-extrabold">{c.fa} آمادهٔ ادامهٔ سفر است.</p>
+            <p className="font-bold opacity-95">
+              تا حالا {faNum(doneCount)} درس از {faNum(ALL_LESSONS.length)} درس تمام شده است
+              {streak > 0 ? ` · ${faNum(streak)} روز پیاپی` : ""}.
             </p>
           </div>
           <div className="traveller-bob shrink-0 rounded-[24px] bg-white/90 px-2 pt-2">
@@ -3178,19 +3307,26 @@ function HomePath({ learner, character, streak, onOpenUnit, onOpenLesson, onOpen
 
 
 const CITY_STEPS = [
-  { id: "arrive", fr: "Arrive", fa: "رسیدن" },
-  { id: "talk", fr: "Talk", fa: "گفت‌وگو" },
-  { id: "market", fr: "Words", fa: "واژه‌ها" },
-  { id: "workshop", fr: "Grammar", fa: "گرامر" },
-  { id: "listen", fr: "Listen", fa: "شنیدن" },
-  { id: "speak", fr: "Speak & write", fa: "گفتن و نوشتن" },
-  { id: "postcard", fr: "Postcard", fa: "کارت‌پستال" },
+  { id: "arrive", fr: "Arriver", fa: "رسیدن" },
+  { id: "talk", fr: "Dialogue", fa: "گفت‌وگو" },
+  { id: "market", fr: "Les mots", fa: "واژه‌ها" },
+  { id: "workshop", fr: "Grammaire", fa: "گرامر" },
+  { id: "listen", fr: "Écouter", fa: "شنیدن" },
+  { id: "speak", fr: "Parler, écrire", fa: "گفتن و نوشتن" },
+  { id: "postcard", fr: "Carte postale", fa: "کارت‌پستال" },
 ] as const;
 type CityStep = (typeof CITY_STEPS)[number]["id"];
 
-function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin, night, onToggleNight,
+type SceneVariant = "classroom" | "cafe" | "park" | "market" | "city" | "shop" | "home" | "apartment" | "health" | "station" | "office";
+const UNIT_SCENE: SceneVariant[] = ["classroom", "cafe", "park", "market", "city", "shop", "home", "apartment", "health", "station", "office"];
+const CITY_UNITS = new Set<number>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+function CityLesson({ lesson, unitN, unitTitle, nextLesson, learner, character, media, streak, pin, onTogglePin, night, onToggleNight,
   onRate, onComplete, onBack, onHome, onNextLesson, onOpenMap, onChangeCharacter }: {
   lesson: Lesson;
+  unitN: number;
+  unitTitle: string;
+  nextLesson: { id: string; num: string; fa: string } | null;
   learner: Learner;
   character: CharId;
   media: Media;
@@ -3208,8 +3344,10 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
   onChangeCharacter: () => void;
 }) {
   const c = charOf(character);
-  const col = CITY[0]!;
-  const g = UNIT0_GRAMMAR[lesson.id]!;
+  const col = CITY[unitN]!;
+  const g = UNIT0_GRAMMAR[lesson.id];
+  const og = lesson.grammar;
+  const mapPointId = g?.mapPointId ?? LESSON_MAP_POINT[lesson.id];
   const [step, setStep] = useState<CityStep>("arrive");
   const [sub, setSub] = useState(0);
   const [discovered, setDiscovered] = useState(false);
@@ -3221,6 +3359,8 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
   const [canDo, setCanDo] = useState<boolean[]>(lesson.canDo.map(() => false));
   const [stamped, setStamped] = useState(learner.done.includes(lesson.id));
   const [menuOpen, setMenuOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const [moreSub, setMoreSub] = useState(0);
   const [slow, setSlow] = useState(false);
   const [answerMood, setAnswerMood] = useState<Mood | null>(null);
   const [moodTick, setMoodTick] = useState(0);
@@ -3240,25 +3380,42 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
     arrive: 1,
     talk: 1,
     market: 2,
-    workshop: 4 + g.exercises.length + g.review.length,
+    workshop: g ? 4 + g.exercises.length : 3 + og.exercises.length,
     listen: 2,
     speak: 1,
     postcard: 2,
   };
+  const reviewCount = g ? g.review.length : 0;
   const stepIndex = CITY_STEPS.findIndex((s) => s.id === step);
   const go = (nextStep: CityStep, nextSub = 0) => {
     stopSpeech();
+    setMore(false);
+    setMoreSub(0);
     setAnswerMood(null);
     setStep(nextStep);
     setSub(nextSub);
     window.scrollTo({ top: 0 });
   };
   const next = () => {
+    if (more) {
+      setAnswerMood(null);
+      if (moreSub + 1 < reviewCount) setMoreSub(moreSub + 1);
+      else { setMore(false); setMoreSub(0); }
+      window.scrollTo({ top: 0 });
+      return;
+    }
     if (sub + 1 < subCount[step]) { setAnswerMood(null); setSub(sub + 1); window.scrollTo({ top: 0 }); return; }
     const n = CITY_STEPS[stepIndex + 1];
     if (n) go(n.id);
   };
   const back = () => {
+    if (more) {
+      setAnswerMood(null);
+      if (moreSub > 0) setMoreSub(moreSub - 1);
+      else setMore(false);
+      window.scrollTo({ top: 0 });
+      return;
+    }
     if (sub > 0) { setAnswerMood(null); setSub(sub - 1); window.scrollTo({ top: 0 }); return; }
     const p = CITY_STEPS[stepIndex - 1];
     if (p) go(p.id, subCount[p.id] - 1);
@@ -3301,10 +3458,120 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
     }, 480);
   };
 
-  const adaptedExercises = g.exercises.map((ex) =>
-    ex.kind === "free" ? { ...ex, model: `${spelled(character)}. Café, élève.` } : ex);
+  const adaptedExercises = g ? g.exercises.map((ex) =>
+    ex.kind === "free" && lesson.id === "0-1" ? { ...ex, model: `${spelled(character)}. Café, élève.` } : ex) : [];
+  const oldExercises = og.exercises.map((ex) => {
+    if (ex.kind === "choice") return { ...ex, q: adaptFrFa(ex.q, character), options: ex.options.map((o) => adaptName(o, character)) };
+    if (ex.kind === "fill") return { ...ex, q: adaptFrFa(ex.q, character), before: adaptName(ex.before, character), after: adaptName(ex.after, character) };
+    return { ...ex, q: adaptFrFa(ex.q, character) };
+  });
 
+  const round = g ? (sub < 4 ? 1 : sub < 9 ? 2 : 3) : (sub < 2 ? 1 : sub < 3 ? 2 : 3);
+  const roundStart = g ? (round === 1 ? 0 : round === 2 ? 4 : 9) : (round === 1 ? 0 : round === 2 ? 2 : 3);
+  const roundCount = g ? (round === 1 ? 4 : 5) : (round === 3 ? og.exercises.length : round === 1 ? 2 : 1);
+  const openMore = () => { setMenuOpen(false); setStep("workshop"); setMore(true); setMoreSub(0); setAnswerMood(null); window.scrollTo({ top: 0 }); };
+  const oldWorkshopScreen = () => {
+    if (sub === 0) {
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>1 · Observe</p>
+          <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
+            این جمله‌ها از گفت‌وگوی همین درس‌اند؛ بخش زرد را نگاه کن و الگو را حدس بزن.
+          </p>
+          <ul className="mt-4 space-y-2.5" dir="ltr">
+            {og.examples.map((e) => (
+              <li key={e.fr} className="flex items-center gap-2 rounded-2xl px-4 py-3" style={{ background: `${col.color}1F` }}>
+                <div className="flex-1 text-[18px]"><HoldSentence fr={adaptName(e.fr, character)} fa={adaptName(e.fa, character)} mark={e.mark} /></div>
+                <AudioBtn text={adaptName(e.fr, character)} small label={`پخش ${e.fr}`} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+    if (sub === 1) {
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>2 · Réfléchis</p>
+          <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+            <ChoiceExercise q={adaptFrFa(og.notice.q, character)}
+              options={og.notice.options.map((o) => adaptName(o, character))}
+              answer={og.notice.answer} why={og.notice.why}
+              onAnswered={() => setDiscovered(true)} />
+          </div>
+          {!discovered && (
+            <p className="mt-3 text-center font-extrabold" style={{ color: "#4A4A63" }} role="status">
+              اول الگو را حدس بزن؛ بعد قاعده باز می‌شود.
+            </p>
+          )}
+        </div>
+      );
+    }
+    if (sub === 2) {
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>3 · La règle</p>
+          <div className="mt-4 rounded-[24px] p-4" style={{ background: `${col.color}1F` }}>
+            <FrFaText t={adaptFrFa(og.rule, character)} block className="text-[18px] font-medium leading-relaxed" />
+          </div>
+          <div className="mt-4 overflow-x-auto rounded-[24px] p-3" dir="ltr" style={{ background: `${col.color}14` }}>
+            <table className="font-fr w-full min-w-[320px] text-left text-[16px]">
+              <thead>
+                <tr>{og.table.head.map((h) => (
+                  <th key={h} className="border-b-[3px] px-2 py-2 font-bold" style={{ borderColor: col.color }}>{h}</th>
+                ))}</tr>
+              </thead>
+              <tbody>
+                {og.table.rows.map((row, ri) => (
+                  <tr key={ri}>
+                    {row.map((cell, ci) => (
+                      <td key={ci} className="border-b px-1.5 py-2 align-top" style={{ borderColor: "#E4E4F0" }}>
+                        <span className="flex flex-wrap items-center gap-1 break-words">
+                          <span className={ci === 0 ? "font-bold" : ""}>{adaptName(cell, character)}</span>
+                          <AudioBtn text={adaptName(cell, character)} small label={`پخش ${cell}`} />
+                        </span>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {og.note && (
+            <div className="mt-4 rounded-[24px] border-[3px] bg-white p-4" style={{ borderColor: "#E4E4F0" }}>
+              <FrFaText t={adaptFrFa(og.note, character)} block className="text-[16px] italic leading-relaxed" />
+            </div>
+          )}
+        </div>
+      );
+    }
+    const exIndex = sub - 3;
+    const ex = oldExercises[exIndex]!;
+    return (
+      <div>
+        <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
+          À toi ! {exIndex + 1}/{oldExercises.length}
+        </p>
+        <div className="mt-4"><ExerciseView key={exIndex} ex={ex} /></div>
+      </div>
+    );
+  };
   const workshopScreen = () => {
+    if (!g) return oldWorkshopScreen();
+    if (more) {
+      const review = g.review[moreSub]!;
+      return (
+        <div>
+          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
+            S'entraîner plus · {moreSub + 1}/{reviewCount}
+          </p>
+          <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
+            تمرین بیشتر (اختیاری): مرور از درس‌های قبلی · <span dir="ltr" className="font-fr">Révision · {review.from}</span>
+          </p>
+          <div className="mt-4"><GExerciseView key={moreSub} ex={review.ex} /></div>
+        </div>
+      );
+    }
     if (sub === 0) {
       return (
         <div>
@@ -3427,27 +3694,27 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
       );
     }
     const exIndex = sub - 4;
-    if (exIndex < adaptedExercises.length) {
-      const ex = adaptedExercises[exIndex]!;
-      return (
-        <div>
-          <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
-            5 · À toi ! {exIndex + 1}/10
-          </p>
-          <div className="mt-4">
-            <GExerciseView key={exIndex} ex={ex} index={exIndex} />
-          </div>
-        </div>
-      );
-    }
-    const review = g.review[exIndex - adaptedExercises.length]!;
+    const ex = adaptedExercises[exIndex]!;
     return (
       <div>
-        <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>6 · Révision</p>
-        <p dir="ltr" className="mt-1 text-left text-[13px] font-extrabold uppercase tracking-widest" style={{ color: "var(--coral)" }}>
-          Révision · {review.from}
+        <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
+          À toi ! {exIndex + 1}/10
         </p>
-        <div className="mt-4"><GExerciseView ex={review.ex} /></div>
+        <div className="mt-4">
+          <GExerciseView key={exIndex} ex={ex} index={exIndex} />
+        </div>
+        {sub === subCount.workshop - 1 && (
+          <button type="button" onClick={openMore}
+            className="mt-5 w-full rounded-[24px] border-[3px] border-dashed bg-white p-4 text-right"
+            style={{ borderColor: col.color }}>
+            <span dir="ltr" className="font-baloo block text-left text-xl font-extrabold" style={{ color: col.color }}>
+              S'entraîner plus
+            </span>
+            <span className="font-bold" style={{ color: "#4A4A63" }}>
+              تمرین بیشتر (اختیاری): {faNum(reviewCount)} تمرین مرور؛ بدون آن هم درس تمام می‌شود و بعداً از منو می‌توانی برگردی.
+            </span>
+          </button>
+        )}
       </div>
     );
   };
@@ -3469,8 +3736,8 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
           <div className="min-w-0 flex-1 text-center">
             <p className="flex items-baseline justify-center gap-1.5 whitespace-nowrap leading-tight" role="status"
               aria-label={`مرحلهٔ ${faNum(stepIndex + 1)} از ${faNum(CITY_STEPS.length)}: ${stepInfo.fa}${subCount[step] > 1 ? `، بخش ${faNum(sub + 1)} از ${faNum(subCount[step])}` : ""}`}>
-              <span dir="ltr" className="font-baloo text-[16px] font-extrabold min-[480px]:text-[19px]">{stepInfo.fr}</span>
-              <span className="text-[13px] font-extrabold opacity-95 min-[480px]:text-[15px]">
+              <span dir="ltr" className="font-baloo whitespace-nowrap text-[15px] font-extrabold min-[480px]:text-[19px]">{stepInfo.fr}</span>
+              <span className="text-[11px] font-bold opacity-90 min-[480px]:text-[13px]">
                 {stepInfo.fa}{subCount[step] > 1 ? ` · بخش ${faNum(sub + 1)}/${faNum(subCount[step])}` : ""}
               </span>
             </p>
@@ -3510,15 +3777,24 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
                 className="menu-in absolute left-0 top-[calc(100%+10px)] z-40 w-[min(320px,88vw)] overflow-hidden rounded-[26px] border-[3px] bg-white shadow-2xl"
                 style={{ borderColor: "#E4E4F0", color: INK }}>
                 <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "#4A4A63" }}>
-                  <span>درس ۰.۱ · {lesson.fa}</span>
+                  <span>درس {faNum(Number(lesson.num))} · {lesson.fa}</span>
                   <span>{faNum(streak)} روز پیاپی</span>
                 </p>
                 <div className="p-2">
+                  {mapPointId && (
                   <button ref={firstMenuRef} type="button" role="menuitem"
-                    onClick={() => { setMenuOpen(false); onOpenMap(g.mapPointId); }}
+                    onClick={() => { setMenuOpen(false); onOpenMap(mapPointId); }}
                     className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
                     <Icon name="pinIcon" size={20} /> جای این درس روی نقشهٔ گرامر
                   </button>
+                  )}
+                  {reviewCount > 0 && (
+                  <button type="button" role="menuitem" onClick={openMore}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="spark" size={20} />
+                    <span className="flex-1">تمرین بیشتر <span dir="ltr" className="font-baloo text-sm">S'entraîner plus</span></span>
+                  </button>
+                  )}
                   <button type="button" role="menuitemcheckbox" aria-checked={pin}
                     onClick={onTogglePin}
                     className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
@@ -3574,14 +3850,16 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
         <section aria-label="رسیدن به شهر" className="mt-4">
           <IntroScene
             color={col.color}
-            variant="classroom"
+            variant={UNIT_SCENE[unitN] ?? "city"}
             character={character}
             mood={mood}
-            kicker="Unité 0 · Bienvenue · Leçon 0.1"
+            kicker={`Unité ${unitN} · ${unitTitle} · Leçon ${lesson.num}`}
             title={lesson.title}
             subtitle={`${lesson.fa} · حدود ${faNum(lesson.minutes)} دقیقه`}
-            quote={`Bonjour ! Je suis ${c.name}. Je suis ${readyFr(character)} !`}
-            quoteFa={`${c.fa} به کلاس شهر اول رسیده و آماده است.`}
+            quote={lesson.id === "0-1"
+              ? `Bonjour ! Je suis ${c.name}. Je suis ${readyFr(character)} !`
+              : `Bonjour ! Je suis ${c.name}. On y va !`}
+            quoteFa={lesson.id === "0-1" ? `${c.fa} به کلاس شهر اول رسیده و آماده است.` : adaptName(lesson.scene.fa, character)}
           />
           <div className="mt-5 rounded-[28px] border-[3px] bg-white p-5" style={{ borderColor: "#E4E4F0" }}>
             <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
@@ -3596,7 +3874,7 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
                 </li>
               ))}
             </ol>
-            <div className="mt-4"><FrFaText t={lesson.scene} block className="text-[17px] italic leading-relaxed" /></div>
+            <div className="mt-4"><FrFaText t={{ fr: adaptName(lesson.scene.fr, character), fa: adaptName(lesson.scene.fa, character) }} block className="text-[17px] italic leading-relaxed" /></div>
           </div>
         </section>
       )}
@@ -3609,10 +3887,10 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Écoute et lis</h2>
-              <p className="font-extrabold">گفت‌وگو در کلاس؛ روی هر جمله نگه دار تا فارسی‌اش بالای آن بیاید.</p>
+              <p className="font-extrabold">گفت‌وگوی درس؛ روی هر جمله نگه دار تا فارسی‌اش بالای آن بیاید.</p>
             </div>
           </div>
-          <TalkBubbles lines={talkLines} character={character} slow={slow} />
+          <TalkBubbles lines={talkLines} character={character} slow={slow} color={col.color} on={col.on} />
         </section>
       )}
 
@@ -3651,11 +3929,11 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
                         </div>
                       </div>
                       <div className="flip-face flip-back flex w-full flex-col items-center justify-center rounded-[24px] border-[3px] p-3 text-center"
-                        style={{ borderColor: col.color, background: "#EEF1FF", opacity: isCollected ? 0.55 : 1 }}>
+                        style={{ borderColor: col.color, background: `${col.color}1A`, opacity: isCollected ? 0.55 : 1 }}>
                         <p className="text-xl font-extrabold" dir="rtl">{item.fa}</p>
-                        <Fr fr={item.ex} fa={item.exFa} className="mt-1.5 text-[15px] leading-snug" />
+                        <Fr fr={adaptName(item.ex, character)} fa={adaptName(item.exFa, character)} className="mt-1.5 text-[15px] leading-snug" />
                         <div className="mt-3 flex items-center gap-2">
-                          <AudioBtn text={item.ex} small label={`پخش جملهٔ نمونهٔ ${item.w}`} />
+                          <AudioBtn text={adaptName(item.ex, character)} small label={`پخش جملهٔ نمونهٔ ${item.w}`} />
                           <button type="button" onClick={() => setFlipped(null)}
                             aria-label={`برگرداندن کارت ${item.w}`}
                             className="rounded-full border-2 bg-white px-3 py-1.5 text-sm font-extrabold" style={{ borderColor: INK, color: INK }}>
@@ -3698,7 +3976,7 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
           <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
             <Flashcards
               items={lesson.vocab.map((item) => ({ id: `core-${lesson.id}-${item.w}`, v: item }))}
-              strength={learner.strength} bigArt titleFa="تمرین فلش‌کارت همین درس"
+              strength={learner.strength} bigArt character={character} titleFa="تمرین فلش‌کارت همین درس"
               onRate={(id, known) => { reportMood(known ? "happy" : "oops"); onRate(id, known); }} />
           </div>
         </section>
@@ -3715,7 +3993,25 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
               <p className="font-extrabold">کارگاه گرامر: {lesson.grammar.title.fa} · اول کشف کن، بعد بلوک‌ها را بچین.</p>
             </div>
           </div>
-          <div className="mt-5">{workshopScreen()}</div>
+          <div className="mt-4 flex items-center justify-between gap-3" role="status"
+            aria-label={more ? `تمرین بیشتر، بخش ${faNum(moreSub + 1)} از ${faNum(reviewCount)}` : `دور ${faNum(round)} از ۳، صفحهٔ ${faNum(sub - roundStart + 1)} از ${faNum(roundCount)}`}>
+            <p dir="ltr" className="font-baloo text-left text-lg font-extrabold" style={{ color: INK }}>
+              {more ? "S'entraîner plus" : `Manche ${round}/3`}
+              <span className="font-fa mr-2 text-sm font-bold" style={{ color: "#4A4A63" }}>
+                {more ? "تمرین بیشتر" : `دور ${faNum(round)} از ۳`}
+              </span>
+            </p>
+            <span className="flex gap-1.5" aria-hidden="true">
+              {Array.from({ length: more ? reviewCount : roundCount }).map((_, i) => (
+                <span key={i} className="h-2.5 rounded-full transition-all"
+                  style={{
+                    width: (more ? moreSub : sub - roundStart) === i ? 22 : 10,
+                    background: (more ? moreSub : sub - roundStart) >= i ? col.color : "#D8D8EA",
+                  }} />
+              ))}
+            </span>
+          </div>
+          <div className="mt-4">{workshopScreen()}</div>
         </section>
       )}
 
@@ -3733,7 +4029,7 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
             </div>
           </div>
           <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
-            {sub === 0 ? <PhonetiqueBlock lesson={lesson} /> : <ListeningBlock lesson={lesson} slow={slow} />}
+            {sub === 0 ? <PhonetiqueBlock lesson={lesson} /> : <ListeningBlock lesson={lesson} slow={slow} character={character} />}
           </div>
         </section>
       )}
@@ -3746,11 +4042,11 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">À toi de parler</h2>
-              <p className="font-extrabold">نوبت {c.fa} و توست: بگو، بعد بنویس. اسمت را هم حرف‌به‌حرف بگو: <span dir="ltr" className="font-baloo">{spelled(character)}</span></p>
+              <p className="font-extrabold">نوبت {c.fa} و توست: بگو، بعد بنویس.{lesson.id === "0-1" && <> اسمت را هم حرف‌به‌حرف بگو: <span dir="ltr" className="font-baloo">{spelled(character)}</span></>}</p>
             </div>
           </div>
           <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
-            <ProductionBlock lesson={lesson} />
+            <ProductionBlock lesson={lesson} character={character} />
           </div>
         </section>
       )}
@@ -3820,9 +4116,9 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
         <section aria-label="کارت‌پستال پایان درس" className="mt-5">
           <div className="relative overflow-hidden rounded-[32px] border-[3px] bg-white shadow-lg" style={{ borderColor: "#E4E4F0" }}>
             <div className="p-6" style={{ background: col.color, color: col.on }}>
-              <p dir="ltr" className="font-baloo text-left text-lg font-bold opacity-90">Carte postale · Unité 0</p>
+              <p dir="ltr" className="font-baloo text-left text-lg font-bold opacity-90">Carte postale · Unité {unitN}</p>
               <h2 dir="ltr" className="font-baloo mt-1 text-left text-4xl font-extrabold leading-tight">
-                Bienvenue, {c.name}&nbsp;!
+                {lesson.id === "0-1" ? <>Bienvenue, {c.name}&nbsp;!</> : <>Bravo, {c.name}&nbsp;!</>}
               </h2>
             </div>
             <div className="flex items-start gap-4 p-6">
@@ -3834,7 +4130,9 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
                   {c.name} est {c.gender === "f" ? "arrivée" : "arrivé"} !
                 </p>
                 <p className="mt-1 font-bold" style={{ color: "#4A4A63" }}>
-                  {c.fa} به شهر اول رسید: {faNum(collected.length)} واژه در چمدان، الفبا و نشانه‌ها و حرف‌های ساکت را شناخت.
+                  {lesson.id === "0-1"
+                    ? `${c.fa} به شهر اول رسید: ${faNum(collected.length)} واژه در چمدان، الفبا و نشانه‌ها و حرف‌های ساکت را شناخت.`
+                    : `${c.fa} درس ${faNum(Number(lesson.num))} را تمام کرد: ${lesson.fa} · ${faNum(collected.length)} واژه در چمدان.`}
                 </p>
                 <ul className="mt-3 space-y-1.5">
                   {lesson.canDo.map((cd) => (
@@ -3850,7 +4148,7 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
               <div className="stamp-in pointer-events-none absolute bottom-24 left-5 grid h-28 w-28 place-items-center rounded-full border-4 text-center"
                 style={{ borderColor: "#FF5A4E", color: "#FF5A4E", background: "rgba(255,255,255,0.82)" }} aria-hidden="true">
                 <span dir="ltr" className="font-baloo text-lg font-extrabold leading-tight">
-                  LIGNE A1<br />0.1 ✓<br />{c.name}
+                  LIGNE A1<br />{lesson.num} ✓<br />{c.name}
                 </span>
               </div>
             )}
@@ -3870,17 +4168,25 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
               {!stamped ? (
                 <button type="button" disabled={!bilanDone}
                   onClick={() => { onComplete(lesson.id); setStamped(true); }}
-                  className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold text-white shadow-lg disabled:opacity-40"
-                  style={{ background: col.color }}>
+                  className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold shadow-lg disabled:opacity-40"
+                  style={{ background: col.color, color: col.on }}>
                   {bilanDone ? "مهر کارت‌پستال را بزن" : "اول به هر سه سؤال جمع‌بندی جواب بده"}
                 </button>
               ) : (
                 <>
-                  <button type="button" onClick={() => onNextLesson("0-2")}
-                    className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold text-white shadow-lg"
-                    style={{ background: col.color }}>
-                    درس بعدی: ۰.۲ در کلاس
+                  {nextLesson ? (
+                  <button type="button" onClick={() => onNextLesson(nextLesson.id)}
+                    className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold shadow-lg"
+                    style={{ background: col.color, color: col.on }}>
+                    درس بعدی: {faNum(Number(nextLesson.num))} {nextLesson.fa}
                   </button>
+                  ) : (
+                  <button type="button" onClick={onHome}
+                    className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold shadow-lg"
+                    style={{ background: col.color, color: col.on }}>
+                    پایان سفر A1 — برگشت به مسیر
+                  </button>
+                  )}
                   <button type="button" onClick={onHome}
                     className="w-full rounded-full border-[3px] bg-white px-6 py-3 text-lg font-extrabold"
                     style={{ borderColor: INK, color: INK }}>
@@ -3891,10 +4197,11 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
             </div>
           ) : (
             <button type="button" onClick={next}
-              disabled={step === "workshop" && sub === 0 && !discovered}
+              disabled={step === "workshop" && ((g && sub === 0) || (!g && sub === 1)) && !discovered}
               className="font-baloo w-full rounded-full px-6 py-4 text-2xl font-extrabold text-white shadow-lg disabled:opacity-40"
               style={{ background: col.color }}>
-              {step === "arrive" ? `بزن بریم، ${c.fa}!`
+              {more ? (moreSub + 1 < reviewCount ? "تمرین بعدی" : "برگشت به درس")
+                : step === "arrive" ? `بزن بریم، ${c.fa}!`
                 : step === "market" && sub === 0 ? `ادامه با چمدان (${faNum(collected.length)} واژه)`
                 : step === "postcard" && sub === 0 ? "گرفتن کارت‌پستال"
                 : "ادامه"}
@@ -3912,10 +4219,12 @@ function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin,
   );
 }
 
-function TalkBubbles({ lines, character, slow }: {
+function TalkBubbles({ lines, character, slow, color = "#3D5AFE", on = "#FFFFFF" }: {
   lines: { who: string; fr: string; fa: string }[];
   character: CharId;
   slow: boolean;
+  color?: string;
+  on?: string;
 }) {
   const c = charOf(character);
   const [shown, setShown] = useState(0);
@@ -3975,8 +4284,8 @@ function TalkBubbles({ lines, character, slow }: {
               )}
               <div className={`max-w-[84%] rounded-[22px] px-4 py-3 shadow-sm ${current === i ? "speaking-now" : ""}`}
                 style={{
-                  background: mine ? "#3D5AFE" : "#F2F2FA",
-                  color: mine ? "#FFFFFF" : INK,
+                  background: mine ? color : "#F2F2FA",
+                  color: mine ? on : INK,
                   borderBottomRightRadius: mine ? 6 : 22,
                   borderBottomLeftRadius: mine ? 22 : 6,
                 }}>
@@ -4089,7 +4398,7 @@ export function App() {
   const [chooseReturn, setChooseReturn] = useState<View | null>(null);
   const character = charOf(learner.character).id;
   const showChoose = ready && (!learner.character || choosing);
-  const newSurface = showChoose || view.name === "home" || (view.name === "lesson" && view.id === "0-1");
+  const newSurface = true;
   const go = (v: View) => { setAnchorGrammar(false); setView(v); window.scrollTo({ top: 0 }); };
   const openLessonFromMap = (id: string) => { setAnchorGrammar(true); setView({ name: "lesson", id }); };
 
@@ -4098,7 +4407,7 @@ export function App() {
       <div dir="rtl" data-theme={night ? "night" : "day"} className="font-fa min-h-screen"
         style={{ background: newSurface ? "#FFFFFF" : "var(--bg)", color: newSurface ? INK : "var(--text)" }}>
         <SafeAreaTopScrim backgroundColor={newSurface ? "#FFFFFF" : "var(--bg)"} />
-        {!showChoose && !(view.name === "lesson" && view.id === "0-1") && (<header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-4 sm:px-6">
+        {!showChoose && view.name !== "home" && !(view.name === "lesson" && lessonEntry && CITY_UNITS.has(lessonEntry.content.n)) && view.name !== "unit" && view.name !== "deck" && view.name !== "map" && (<header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-4 sm:px-6">
           <button type="button" onClick={() => setView({ name: "home" })} aria-label="برگشت به فهرست دوره"
             className="flex items-baseline gap-2">
             <span dir="ltr" className="font-baloo text-[28px] font-extrabold">Ligne <span style={{ color: "#3D5AFE" }}>A1</span></span>
@@ -4106,9 +4415,9 @@ export function App() {
           </button>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => go({ name: "map" })} aria-label="بازکردن نقشهٔ گرامر"
-              aria-current={!showChoose && view.name === "map" ? "page" : undefined}
+              aria-current={!showChoose && (view.name as string) === "map" ? "page" : undefined}
               className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-extrabold"
-              style={!showChoose && view.name === "map"
+              style={!showChoose && (view.name as string) === "map"
                 ? { background: "var(--teal)", borderColor: "var(--teal)", color: "#fff" }
                 : { borderColor: "var(--border)", background: "var(--surface)" }}>
               <Icon name="pinIcon" size={15} /> نقشهٔ گرامر
@@ -4141,6 +4450,8 @@ export function App() {
             onPick={(id) => { update({ ...learner, character: id }); setChoosing(false); go(chooseReturn ?? { name: "home" }); setChooseReturn(null); }} />
         ) : view.name === "home" && (
           <HomePath learner={learner} character={character} streak={streak}
+            pin={pin} onTogglePin={() => setPin((v) => !v)}
+            night={night} onToggleNight={() => setNight((v) => !v)}
             onOpenUnit={(n) => go({ name: "unit", n })}
             onOpenLesson={(id) => go({ name: "lesson", id })}
             onOpenMap={() => go({ name: "map" })}
@@ -4148,7 +4459,11 @@ export function App() {
             onChangeCharacter={() => setChoosing(true)} />
         )}
         {!showChoose && view.name === "unit" && viewContent && viewUnit && (
-          <UnitView key={viewContent.n} content={viewContent} unit={viewUnit} learner={learner}
+          <UnitView key={viewContent.n} content={viewContent} unit={viewUnit} learner={learner} character={character}
+            streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
+            night={night} onToggleNight={() => setNight((v) => !v)}
+            onHome={() => go({ name: "home" })} onOpenMap={() => go({ name: "map" })}
+            onChangeCharacter={() => { setChooseReturn(view); setChoosing(true); }}
             onOpenLesson={(id) => go({ name: "lesson", id })}
             onOpenDeck={() => go({ name: "deck", n: viewContent.n })}
             onBack={() => go({ name: "home" })}
@@ -4160,26 +4475,37 @@ export function App() {
         )}
         {!showChoose && view.name === "deck" && viewContent && viewUnit && (
           <DeckView key={viewContent.n} content={viewContent} unit={viewUnit} learner={learner} onRate={rate}
+            character={character} streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
+            night={night} onToggleNight={() => setNight((v) => !v)}
+            onHome={() => go({ name: "home" })} onOpenMap={() => go({ name: "map" })}
+            onChangeCharacter={() => { setChooseReturn(view); setChoosing(true); }}
             onBack={() => go({ name: "unit", n: viewContent.n })} />
         )}
-        {!showChoose && view.name === "map" && (
-          <GrammarMapPage learner={learner} focusPointId={view.focus}
+        {!showChoose && (view.name as string) === "map" && (
+          <GrammarMapPage learner={learner} focusPointId={view.name === "map" ? view.focus : undefined} character={character}
+            streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
+            night={night} onToggleNight={() => setNight((v) => !v)}
+            onHome={() => go({ name: "home" })}
+            onChangeCharacter={() => { setChooseReturn(view); setChoosing(true); }}
             onOpenLesson={openLessonFromMap}
             onBack={() => go({ name: "home" })} />
         )}
-        {!showChoose && view.name === "lesson" && lessonEntry && lessonEntry.lesson.id === "0-1" && (
-          <Lesson01 key="0-1" lesson={lessonEntry.lesson} learner={learner} character={character}
+        {!showChoose && view.name === "lesson" && lessonEntry && CITY_UNITS.has(lessonEntry.content.n) && (
+          <CityLesson key={lessonEntry.lesson.id} lesson={lessonEntry.lesson}
+            unitN={lessonEntry.content.n} unitTitle={lessonEntry.unit.title}
+            nextLesson={nextEntry ? { id: nextEntry.lesson.id, num: nextEntry.lesson.num, fa: nextEntry.lesson.fa } : null}
+            learner={learner} character={character}
             media={lessonEntry.content.media[lessonEntry.lesson.mediaIndex] ?? lessonEntry.content.media[0]!}
             streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
             night={night} onToggleNight={() => setNight((v) => !v)}
             onRate={rate} onComplete={completeLesson}
-            onBack={() => go({ name: "unit", n: 0 })}
+            onBack={() => go({ name: "unit", n: lessonEntry.content.n })}
             onHome={() => go({ name: "home" })}
             onNextLesson={(id) => go({ name: "lesson", id })}
             onOpenMap={(pointId) => go({ name: "map", focus: pointId })}
             onChangeCharacter={() => { setChooseReturn(view); setChoosing(true); }} />
         )}
-        {!showChoose && view.name === "lesson" && lessonEntry && lessonEntry.lesson.id !== "0-1" && (
+        {!showChoose && view.name === "lesson" && lessonEntry && !CITY_UNITS.has(lessonEntry.content.n) && (
           <LessonView key={lessonEntry.lesson.id}
             content={lessonEntry.content} unit={lessonEntry.unit} lesson={lessonEntry.lesson}
             next={nextEntry ? { content: nextEntry.content, lesson: nextEntry.lesson } : null}
@@ -4191,7 +4517,7 @@ export function App() {
             anchorGrammar={anchorGrammar} />
         )}
 
-        {!newSurface && (<footer className="mx-auto w-full max-w-5xl px-4 pb-10 sm:px-6">
+        {false && (<footer className="mx-auto w-full max-w-5xl px-4 pb-10 sm:px-6">
           <p className="border-t-2 border-dashed pt-4 text-sm font-bold leading-relaxed" style={{ borderColor: "var(--border)", color: "var(--dim)" }}>
             روش: سند و گفت‌وگو اول، کشف گرامر از مثال، تمرین و تولید بعد — با الهام از Édito، Odyssée و TV5Monde. همهٔ متن‌ها و تمرین‌ها اصلی‌اند؛ موسیقی، سریال و پادکست از منبع رسمی‌شان باز می‌شوند.
           </p>
