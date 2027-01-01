@@ -38,6 +38,11 @@ const EMPTY: Learner = { done: [], strength: {}, projet: {}, unitBilan: {} };
 
 const faNum = (n: number) => n.toLocaleString("fa-IR");
 
+/* traveller identity + mood, shared so exercise feedback can move the character */
+type CharId = "sara" | "lina" | "nima" | "hugo";
+type Mood = "hello" | "thinking" | "happy" | "oops";
+const MoodCtx = createContext<{ character: CharId; report: (m: Mood) => void } | null>(null);
+
 /* ---------------- audio (Web Speech, fr-FR) ---------------- */
 
 function frVoice(): SpeechSynthesisVoice | undefined {
@@ -208,6 +213,9 @@ const PATHS: Record<string, string> = {
   yoga: "M12 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M12 9v4 M5 11l7 2 7-2 M7 20l5-7 5 7 M4.5 20.5h15",
   game: "M7 8h10a5 5 0 0 1 5 5c0 2.4-1.8 4-3.8 4-1.4 0-2.3-.7-3.2-1.8H9c-.9 1.1-1.8 1.8-3.2 1.8C3.8 17 2 15.4 2 13a5 5 0 0 1 5-5z M8 11v4 M6 13h4 M16 11.5h.01 M18.5 14h.01",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3.5 2",
+  menu: "M4 7h16 M4 12h16 M4 17h16",
+  restart: "M4.5 9a8 8 0 1 1-.6 5 M4 4v5h5",
+  exit: "M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5 M10 8l-4 4 4 4 M6 12h11",
 };
 
 function Icon({ name, size = 20, strokeWidth = 1.9 }: { name: string; size?: number; strokeWidth?: number }) {
@@ -225,6 +233,157 @@ function Pictogram({ icon, color, size = 84 }: { icon: string; color: string; si
       <span className="absolute -bottom-4 -left-4 h-12 w-12 rounded-full bg-white/20" />
       <span className="absolute -right-3 -top-5 h-10 w-10 rounded-full bg-black/10" />
       <span className="relative text-white"><Icon name={icon} size={size * 0.52} strokeWidth={1.7} /></span>
+    </span>
+  );
+}
+
+/* Large, distinct original illustration per lesson 0.1 word — never a repeated icon.
+   Keyed by the French word; returns null for words without a scene yet. */
+function WordArt({ word, color }: { word: string; color: string }) {
+  const ink = "#17172B";
+  const baloo = "'Baloo 2','Vazirmatn',sans-serif";
+  const scene = (() => {
+    switch (word) {
+      case "la lettre": return (<>
+        <g transform="rotate(-10 58 74)"><rect x="30" y="38" width="56" height="72" rx="12" fill="#FFB000" /><text x="58" y="94" textAnchor="middle" fontSize="46" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>B</text></g>
+        <g transform="rotate(9 146 74)"><rect x="118" y="38" width="56" height="72" rx="12" fill="#00A676" /><text x="146" y="94" textAnchor="middle" fontSize="46" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>C</text></g>
+        <rect x="66" y="24" width="68" height="92" rx="14" fill="#FFFFFF" stroke={ink} strokeWidth="3.5" />
+        <text x="100" y="96" textAnchor="middle" fontSize="68" fontWeight="800" fill="#3D5AFE" fontFamily={baloo}>A</text>
+        <path d="M140 118 l34 -14 l6 12 l-30 16 l-12 3 z" fill="#FF5A4E" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+      </>);
+      case "l'alphabet": return (<>
+        {(["A", "B", "C", "D", "E", "F", "G", "H"] as const).map((ch, i) => {
+          const cols = ["#3D5AFE", "#FF5A4E", "#FFB000", "#00A676", "#8E5CF7", "#EC4899", "#0EA5E9", "#F97316"];
+          const x = 22 + (i % 4) * 42; const y = 24 + Math.floor(i / 4) * 52;
+          return (
+            <g key={ch} transform={`rotate(${i % 2 ? 3 : -3} ${x + 18} ${y + 22})`}>
+              <rect x={x} y={y} width="36" height="44" rx="9" fill={cols[i]} />
+              <text x={x + 18} y={y + 33} textAnchor="middle" fontSize="28" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>{ch}</text>
+            </g>
+          );
+        })}
+      </>);
+      case "le prénom": return (<>
+        <path d="M100 8 v18" stroke={ink} strokeWidth="4" strokeLinecap="round" />
+        <rect x="86" y="24" width="28" height="14" rx="6" fill="#FFB000" stroke={ink} strokeWidth="3" />
+        <rect x="38" y="38" width="124" height="86" rx="16" fill="#FFFFFF" stroke={ink} strokeWidth="3.5" />
+        <path d="M38 54 a16 16 0 0 1 16 -16 h92 a16 16 0 0 1 16 16 v10 h-124 z" fill="#FF5A4E" />
+        <text x="100" y="60" textAnchor="middle" fontSize="17" fontWeight="800" fill="#FFFFFF" fontFamily={baloo} letterSpacing="3">BONJOUR</text>
+        <path d="M58 86 h84 M58 104 h56" stroke="#3D5AFE" strokeWidth="6" strokeLinecap="round" opacity="0.55" />
+        <path d="M138 108 c-6 -8 -20 -3 -20 6 c0 8 12 13 20 19 c8 -6 20 -11 20 -19 c0 -9 -14 -14 -20 -6z" fill="#EC4899" transform="translate(-8 -14) scale(0.82)" />
+      </>);
+      case "le livre": return (<>
+        <path d="M100 34 c-16 -10 -38 -12 -58 -6 v84 c20 -6 42 -4 58 6 c16 -10 38 -12 58 -6 v-84 c-20 -6 -42 -4 -58 6z" fill="#3D5AFE" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" />
+        <path d="M100 42 c-14 -9 -34 -11 -50 -6 v68 c16 -5 36 -3 50 6 c14 -9 34 -11 50 -6 v-68 c-16 -5 -36 -3 -50 6z" fill="#FFFFFF" />
+        <path d="M100 42 v68" stroke="#D8DCF5" strokeWidth="3" />
+        <path d="M60 56 h30 M60 70 h30 M60 84 h22 M110 56 h30 M110 70 h30 M110 84 h22" stroke="#9AA3C7" strokeWidth="5" strokeLinecap="round" />
+        <path d="M132 34 v34 l8 -7 l8 7 v-34z" fill="#FF5A4E" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+        <path d="M34 24 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3z" fill="#FFB000" />
+      </>);
+      case "le cahier": return (<>
+        <rect x="52" y="16" width="96" height="110" rx="12" fill="#00A676" stroke={ink} strokeWidth="3.5" />
+        <rect x="66" y="28" width="70" height="86" rx="8" fill="#FFFFFF" />
+        <path d="M80 28 v86" stroke="#FF5A4E" strokeWidth="3" />
+        <path d="M88 48 h40 M88 64 h40 M88 80 h40 M88 96 h26" stroke="#7FB3E8" strokeWidth="4.5" strokeLinecap="round" />
+        {[34, 56, 78, 100].map((y) => (
+          <g key={y}><circle cx="52" cy={y} r="7" fill="none" stroke={ink} strokeWidth="3.5" /><circle cx="52" cy={y} r="2.4" fill={ink} /></g>
+        ))}
+        <path d="M146 104 l26 -34 l10 8 l-24 36 l-13 4z" fill="#FFB000" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+      </>);
+      case "le stylo": return (<>
+        <path d="M28 122 c30 -16 62 -18 96 -8" fill="none" stroke="#3D5AFE" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="140" cy="112" r="5" fill="#3D5AFE" />
+        <g transform="rotate(38 104 66)">
+          <rect x="90" y="8" width="28" height="78" rx="12" fill="#3D5AFE" stroke={ink} strokeWidth="3.5" />
+          <rect x="90" y="30" width="28" height="10" fill="#FFB000" />
+          <path d="M90 86 h28 l-6 30 h-16z" fill="#F2C29B" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" />
+          <path d="M98 116 h12 l-6 14z" fill={ink} />
+          <rect x="114" y="16" width="7" height="34" rx="3.5" fill="#FF5A4E" stroke={ink} strokeWidth="2.5" />
+        </g>
+        <path d="M40 34 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3z" fill="#FFB000" />
+      </>);
+      case "le tableau": return (<>
+        <path d="M52 108 l-12 24 M148 108 l12 24 M100 108 v24" stroke="#8A5A2B" strokeWidth="7" strokeLinecap="round" />
+        <rect x="26" y="14" width="148" height="96" rx="10" fill="#14532D" stroke="#8A5A2B" strokeWidth="7" />
+        <text x="56" y="62" fontSize="40" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>A</text>
+        <text x="92" y="62" fontSize="40" fontWeight="800" fill="#FFE9A8" fontFamily={baloo}>B</text>
+        <text x="128" y="62" fontSize="40" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>é</text>
+        <path d="M44 82 c24 -6 48 4 72 -2 M44 96 h64" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.75" />
+        <rect x="128" y="100" width="30" height="9" rx="4" fill="#FF5A4E" />
+        <rect x="44" y="100" width="18" height="7" rx="3.5" fill="#FFFFFF" />
+      </>);
+      case "la classe": return (<>
+        <circle cx="168" cy="30" r="16" fill="#FFB000" stroke={ink} strokeWidth="3" />
+        <path d="M100 6 v22" stroke={ink} strokeWidth="4" strokeLinecap="round" />
+        <path d="M100 7 l26 7 l-26 7z" fill="#FF5A4E" stroke={ink} strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M34 52 L100 26 L166 52z" fill="#8E5CF7" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" />
+        <rect x="44" y="52" width="112" height="76" fill="#FFF3D6" stroke={ink} strokeWidth="3.5" />
+        <rect x="88" y="84" width="24" height="44" rx="10" fill="#3D5AFE" stroke={ink} strokeWidth="3" />
+        <circle cx="106" cy="107" r="3" fill="#FFFFFF" />
+        {[56, 122].map((x) => (
+          <g key={x}><rect x={x} y="64" width="22" height="26" rx="4" fill="#BFE3FF" stroke={ink} strokeWidth="3" /><path d={`M${x + 11} 64 v26 M${x} 77 h22`} stroke={ink} strokeWidth="2.5" /></g>
+        ))}
+        <path d="M26 128 h148" stroke="#00A676" strokeWidth="8" strokeLinecap="round" />
+        <circle cx="30" cy="104" r="16" fill="#00A676" stroke={ink} strokeWidth="3" /><path d="M30 116 v12" stroke="#8A5A2B" strokeWidth="5" strokeLinecap="round" />
+      </>);
+      case "le professeur": return (<>
+        <rect x="112" y="18" width="66" height="58" rx="8" fill="#14532D" stroke="#8A5A2B" strokeWidth="5" />
+        <text x="145" y="60" textAnchor="middle" fontSize="36" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>A</text>
+        <path d="M78 84 L116 52" stroke="#8E5CF7" strokeWidth="14" strokeLinecap="round" />
+        <circle cx="118" cy="50" r="7" fill="#F2C29B" />
+        <path d="M44 132 v-34 a22 22 0 0 1 44 0 v34z" fill="#8E5CF7" stroke={ink} strokeWidth="3.5" />
+        <path d="M46 96 L26 118" stroke="#8E5CF7" strokeWidth="14" strokeLinecap="round" />
+        <rect x="8" y="106" width="30" height="24" rx="4" fill="#FF5A4E" stroke={ink} strokeWidth="3" transform="rotate(-12 23 118)" />
+        <circle cx="66" cy="52" r="25" fill="#F2C29B" stroke={ink} strokeWidth="3" />
+        <circle cx="66" cy="26" r="11" fill="#3B2314" />
+        <path d="M42 50 a25 25 0 0 1 48 0 l0 -6 a25 20 0 0 0 -48 0z" fill="#3B2314" />
+        <g fill="none" stroke={ink} strokeWidth="3"><circle cx="56" cy="54" r="8" /><circle cx="76" cy="54" r="8" /><path d="M64 54 h4" /></g>
+        <path d="M58 68 q8 7 16 0" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="48" cy="64" r="4.5" fill="#FF9D8A" opacity="0.85" /><circle cx="84" cy="64" r="4.5" fill="#FF9D8A" opacity="0.85" />
+      </>);
+      case "l'élève": return (<>
+        <rect x="104" y="70" width="42" height="56" rx="16" fill="#FF5A4E" stroke={ink} strokeWidth="3.5" />
+        <rect x="116" y="92" width="20" height="22" rx="7" fill="#FFB000" stroke={ink} strokeWidth="3" />
+        <path d="M92 80 L128 34" stroke="#FFB000" strokeWidth="15" strokeLinecap="round" />
+        <circle cx="131" cy="30" r="8" fill="#C68642" />
+        <path d="M126 16 v-6 M136 18 l5 -5 M118 20 l-5 -5" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
+        <path d="M48 132 v-32 a24 24 0 0 1 48 0 v32z" fill="#FFB000" stroke={ink} strokeWidth="3.5" />
+        <path d="M50 98 L30 116" stroke="#FFB000" strokeWidth="15" strokeLinecap="round" />
+        <rect x="6" y="104" width="34" height="27" rx="4" fill="#3D5AFE" stroke={ink} strokeWidth="3" transform="rotate(10 23 117)" />
+        <path d="M14 112 h20 M14 120 h20" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" transform="rotate(10 23 117)" />
+        <circle cx="72" cy="54" r="25" fill="#C68642" stroke={ink} strokeWidth="3" />
+        <path d="M47 52 a25 25 0 0 1 50 0 l0 -8 a25 20 0 0 0 -50 0z" fill="#17172B" />
+        <circle cx="62" cy="56" r="3.4" fill={ink} /><circle cx="82" cy="56" r="3.4" fill={ink} />
+        <path d="M62 68 q10 9 20 0" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="54" cy="66" r="4.5" fill="#FF9D8A" opacity="0.8" /><circle cx="90" cy="66" r="4.5" fill="#FF9D8A" opacity="0.8" />
+      </>);
+      case "muet / muette": return (<>
+        <path d="M36 22 h104 a18 18 0 0 1 18 18 v44 a18 18 0 0 1 -18 18 h-58 l-26 24 v-24 h-20 a18 18 0 0 1 -18 -18 v-44 a18 18 0 0 1 18 -18z" fill="#FFFFFF" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" />
+        <text x="88" y="88" textAnchor="middle" fontSize="66" fontWeight="800" fill="#9AA3C7" opacity="0.45" fontFamily={baloo}>h</text>
+        <text x="122" y="52" fontSize="26" fontWeight="800" fill="#9AA3C7" fontFamily={baloo}>∅</text>
+        <circle cx="152" cy="104" r="24" fill="#FF5A4E" stroke={ink} strokeWidth="3.5" />
+        <path d="M140 96 l24 16 M164 96 l-24 16" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
+        <path d="M30 116 q10 -8 20 0" fill="none" stroke="#9AA3C7" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 9" />
+      </>);
+      case "l'accent": return (<>
+        <circle cx="92" cy="62" r="50" fill="#FFE9A8" />
+        <text x="92" y="102" textAnchor="middle" fontSize="92" fontWeight="800" fill={ink} fontFamily={baloo}>e</text>
+        <path d="M104 6 l26 20 l-12 12 l-24 -22z" fill="#FF5A4E" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+        <path d="M138 14 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4z" fill="#FFB000" />
+        {(["è", "ê", "ç"] as const).map((ch, i) => (
+          <g key={ch}>
+            <rect x={36 + i * 46} y="104" width="38" height="32" rx="9" fill={["#3D5AFE", "#00A676", "#8E5CF7"][i]} />
+            <text x={55 + i * 46} y="130" textAnchor="middle" fontSize="26" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>{ch}</text>
+          </g>
+        ))}
+      </>);
+      default: return null;
+    }
+  })();
+  if (!scene) return null;
+  return (
+    <span className="relative block h-full w-full overflow-hidden rounded-[18px]" style={{ background: `${color}26` }} aria-hidden="true">
+      <svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" className="block h-full w-full" role="presentation">{scene}</svg>
     </span>
   );
 }
@@ -405,11 +564,12 @@ function VocabGrid({ vocab }: { vocab: Vocab[] }) {
 }
 
 /* flashcards with spaced review: weak words first, weak return in-session */
-function Flashcards({ items, strength, onRate, titleFa }: {
+function Flashcards({ items, strength, onRate, titleFa, bigArt = false }: {
   items: { id: string; v: Vocab }[];
   strength: Record<string, number>;
   onRate: (id: string, known: boolean) => void;
   titleFa: string;
+  bigArt?: boolean;
 }) {
   const [queue, setQueue] = useState<string[]>(() =>
     [...items].sort((x, y) => (strength[x.id] ?? 0) - (strength[y.id] ?? 0)).map((i) => i.id));
@@ -463,7 +623,9 @@ function Flashcards({ items, strength, onRate, titleFa }: {
           <button type="button" onClick={() => setFlipped(true)} aria-label={`فلش‌کارت ${current.w}، برای دیدن معنی بزن`}
             className="flip-face flex w-full flex-col items-center justify-center gap-3 rounded-3xl border-2 p-5"
             style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
-            <Pictogram icon={current.icon} color={current.c} size={92} />
+            {bigArt
+              ? <span className="block h-[118px] w-full max-w-[240px]"><WordArt word={current.w} color={current.c} /></span>
+              : <Pictogram icon={current.icon} color={current.c} size={92} />}
             <span dir="ltr" className="font-fr text-center text-3xl font-semibold">
               <GenderMark a={current.a} /> {current.a ? current.w.replace(/^(le |la |l')/, "") : current.w}
             </span>
@@ -803,14 +965,24 @@ const ACCENT_WHY: FrFa = {
 };
 
 function Feedback({ ok, why, almost }: { ok: boolean; why: FrFa; almost?: boolean }) {
+  const moodCtx = useContext(MoodCtx);
+  const mood: Mood = ok ? "happy" : "oops";
+  useEffect(() => { moodCtx?.report(mood); }, [moodCtx, mood]);
   return (
-    <div role="status" className="mt-3 rounded-xl px-3 py-2"
+    <div role="status" className="mt-3 flex items-start gap-3 rounded-xl px-3 py-2"
       style={{ background: ok ? "var(--sage)" : almost ? "var(--sand)" : "var(--rose)" }}>
-      <p dir="ltr" className="font-fr text-left text-[16px] font-bold"
-        style={{ color: ok ? "var(--teal-dark)" : almost ? "#9A6B2F" : "var(--coral)" }}>
-        {ok ? "Bravo, c'est correct !" : almost ? "Presque ! Vérifie l'accent." : "Pas encore."}
-      </p>
-      <FrFaText t={why} block className="text-[16px] font-medium" />
+      {moodCtx && (
+        <span key={mood} className="mood-pop shrink-0" aria-hidden="true">
+          <Traveller id={moodCtx.character} mood={mood} size={42} />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p dir="ltr" className="font-fr text-left text-[16px] font-bold"
+          style={{ color: ok ? "var(--teal-dark)" : almost ? "#9A6B2F" : "var(--coral)" }}>
+          {ok ? "Bravo, c'est correct !" : almost ? "Presque ! Vérifie l'accent." : "Pas encore."}
+        </p>
+        <FrFaText t={why} block className="text-[16px] font-medium" />
+      </div>
     </div>
   );
 }
@@ -1736,6 +1908,7 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack }: {
 
 
 function PhonetiqueBlock({ lesson }: { lesson: Lesson }) {
+  const moodCtx = useContext(MoodCtx);
   const p = lesson.phonetique;
   const [answers, setAnswers] = useState<(number | null)[]>(p.pairs.map(() => null));
   const [said, setSaid] = useState<boolean[]>(p.repeat.map(() => false));
@@ -1754,7 +1927,7 @@ function PhonetiqueBlock({ lesson }: { lesson: Lesson }) {
                   const right = j === pair.answer;
                   return (
                     <button key={opt} type="button" aria-pressed={picked}
-                      onClick={() => setAnswers((a) => a.map((v, k) => (k === i ? j : v)))}
+                      onClick={() => { setAnswers((a) => a.map((v, k) => (k === i ? j : v))); moodCtx?.report(j === pair.answer ? "happy" : "oops"); }}
                       className="font-fr rounded-full border-2 px-4 py-2 text-[16px] font-medium"
                       style={{
                         borderColor: answers[i] !== null && right ? "var(--teal)" : picked ? "var(--coral)" : "var(--border)",
@@ -1796,10 +1969,12 @@ function PhonetiqueBlock({ lesson }: { lesson: Lesson }) {
   );
 }
 
-function ListeningBlock({ lesson }: { lesson: Lesson }) {
+function ListeningBlock({ lesson, slow: slowProp }: { lesson: Lesson; slow?: boolean }) {
+  const moodCtx = useContext(MoodCtx);
   const l = lesson.listening;
   const [playing, setPlaying] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const [slowLocal, setSlowLocal] = useState(false);
+  const slow = slowProp ?? slowLocal;
   const [current, setCurrent] = useState(-1);
   const [answers, setAnswers] = useState<(number | null)[]>(l.questions.map(() => null));
   const [showTranscript, setShowTranscript] = useState(false);
@@ -1819,11 +1994,13 @@ function ListeningBlock({ lesson }: { lesson: Lesson }) {
           className="flex items-center gap-2 rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--teal)" }}>
           <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "توقف" : "پخش شنیدار"}
         </button>
-        <button type="button" onClick={() => setSlow((s) => !s)} aria-pressed={slow}
-          className="rounded-full border-2 px-4 py-2 font-bold"
-          style={{ borderColor: slow ? "var(--teal)" : "var(--border)", color: slow ? "var(--teal)" : "var(--dim)" }}>
-          آهسته {slow ? "روشن" : "خاموش"}
-        </button>
+        {slowProp === undefined && (
+          <button type="button" onClick={() => setSlowLocal((s) => !s)} aria-pressed={slow}
+            className="rounded-full border-2 px-4 py-2 font-bold"
+            style={{ borderColor: slow ? "var(--teal)" : "var(--border)", color: slow ? "var(--teal)" : "var(--dim)" }}>
+            آهسته {slow ? "روشن" : "خاموش"}
+          </button>
+        )}
         {playing && <span className="font-code text-sm font-bold" style={{ color: "var(--dim)" }} dir="ltr">{current + 1} / {l.lines.length}</span>}
       </div>
       <div className="space-y-3">
@@ -1837,7 +2014,7 @@ function ListeningBlock({ lesson }: { lesson: Lesson }) {
                 const right = j === q.answer;
                 return (
                   <button key={opt} type="button" aria-pressed={picked}
-                    onClick={() => setAnswers((a) => a.map((v, k) => (k === i ? j : v)))}
+                    onClick={() => { setAnswers((a) => a.map((v, k) => (k === i ? j : v))); moodCtx?.report(j === q.answer ? "happy" : "oops"); }}
                     className="font-fr rounded-xl border-2 px-4 py-2.5 text-left text-[17px] font-medium"
                     style={{
                       borderColor: answers[i] !== null && right ? "var(--teal)" : picked ? "var(--coral)" : "var(--border)",
@@ -2467,8 +2644,6 @@ const CITY: { color: string; on: string; icon: string }[] = [
 ];
 const INK = "#17172B";
 
-type CharId = "sara" | "lina" | "nima" | "hugo";
-type Mood = "hello" | "thinking" | "happy" | "oops";
 const CHARACTERS: {
   id: CharId; name: string; fa: string; gender: "f" | "m";
   skin: string; hair: string; hairStyle: "long" | "curly" | "short" | "blond";
@@ -2481,70 +2656,241 @@ const CHARACTERS: {
 ];
 const charOf = (id?: string) => CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0]!;
 
-/* original flat SVG traveller, one style, four moods */
+/* Original flat SVG travellers, one consistent style. Each character keeps a
+   distinct face, hair, outfit and accessories; each mood is a true pose change
+   (wave / hand-to-chin / jump with arms up / shrug), not a mouth swap. */
 function Traveller({ id, mood = "hello", size = 120 }: { id: CharId; mood?: Mood; size?: number }) {
   const c = charOf(id);
-  const arm = (x1: number, y1: number, x2: number, y2: number) => (
-    <g key={`${x1}-${x2}`}>
-      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c.top} strokeWidth="13" strokeLinecap="round" />
-      <circle cx={x2} cy={y2} r="7" fill={c.skin} />
-    </g>
+  const sleeve = (d: string) => (
+    <path d={d} fill="none" stroke={c.top} strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" />
   );
+  const hand = (x: number, y: number) => <circle cx={x} cy={y} r="7" fill={c.skin} stroke={INK} strokeWidth="2" />;
   const arms =
-    mood === "hello" ? <>{arm(42, 92, 24, 112)}{arm(78, 92, 100, 58)}</>
-    : mood === "happy" ? <>{arm(42, 92, 18, 62)}{arm(78, 92, 102, 62)}</>
-    : mood === "thinking" ? <>{arm(42, 92, 26, 114)}{arm(78, 92, 70, 66)}</>
-    : <>{arm(42, 92, 18, 104)}{arm(78, 92, 102, 104)}</>;
-  const eyes = mood === "happy"
-    ? <><path d="M46 52 q5 -6 10 0" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" /><path d="M64 52 q5 -6 10 0" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" /></>
-    : mood === "thinking"
-      ? <><circle cx="53" cy="48" r="3.2" fill={INK} /><circle cx="71" cy="48" r="3.2" fill={INK} /><path d="M44 40 q7 -4 13 -1" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" /></>
-      : mood === "oops"
-        ? <><circle cx="51" cy="50" r="3.4" fill={INK} /><circle cx="69" cy="50" r="3.4" fill={INK} /><path d="M44 41 l12 4 M76 41 l-12 4" stroke={INK} strokeWidth="3" strokeLinecap="round" /></>
-        : <><circle cx="51" cy="50" r="3.4" fill={INK} /><circle cx="69" cy="50" r="3.4" fill={INK} /></>;
+    mood === "hello" ? <>{sleeve("M43 88 L25 110")}{hand(23, 112)}{sleeve("M77 88 L97 54")}{hand(99, 50)}
+      <path d="M92 38 q8 -6 14 -2 M90 30 q12 -8 22 -2" fill="none" stroke={INK} strokeWidth="2.6" strokeLinecap="round" opacity="0.55" /></>
+    : mood === "happy" ? <>{sleeve("M43 88 L20 58")}{hand(18, 54)}{sleeve("M77 88 L100 58")}{hand(102, 54)}
+      <path d="M12 34 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4z M106 26 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#FFB000" /></>
+    : mood === "thinking" ? <>{sleeve("M43 90 L68 104")}{hand(70, 104)}{sleeve("M77 88 L86 106 L69 72")}{hand(67, 69)}</>
+    : <>{sleeve("M43 90 L19 98")}{hand(16, 97)}{sleeve("M77 90 L101 98")}{hand(104, 97)}</>;
+  const legs = mood === "happy" ? (<>
+      <path d="M52 110 L38 128" stroke={c.pants} strokeWidth="13" strokeLinecap="round" />
+      <path d="M68 110 L82 128" stroke={c.pants} strokeWidth="13" strokeLinecap="round" />
+      <ellipse cx="34" cy="132" rx="10" ry="5.5" fill={INK} transform="rotate(-24 34 132)" />
+      <ellipse cx="86" cy="132" rx="10" ry="5.5" fill={INK} transform="rotate(24 86 132)" />
+    </>) : (<>
+      <rect x="44" y="108" width="13" height="30" rx="6" fill={c.pants} />
+      <rect x="63" y="108" width="13" height="30" rx="6" fill={c.pants} />
+      <ellipse cx="48" cy="141" rx="10.5" ry="5.5" fill={INK} transform={mood === "oops" ? "rotate(14 48 141)" : undefined} />
+      <ellipse cx="72" cy="141" rx="10.5" ry="5.5" fill={INK} transform={mood === "oops" ? "rotate(-14 72 141)" : undefined} />
+    </>);
+  const torso =
+    c.id === "sara" ? (<>
+      <path d="M43 78 h34 l9 38 q-26 8 -52 0z" fill={c.top} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M52 78 l8 10 l8 -10z" fill="#FFFFFF" />
+      <rect x="39" y="97" width="42" height="7" rx="3.5" fill="#FFB000" />
+      <circle cx="50" cy="112" r="2.6" fill="#FFFFFF" opacity="0.9" /><circle cx="66" cy="114" r="2.6" fill="#FFFFFF" opacity="0.9" />
+    </>)
+    : c.id === "lina" ? (<>
+      <rect x="40" y="76" width="40" height="30" rx="12" fill={c.top} stroke={INK} strokeWidth="2.5" />
+      <path d="M60 84 l2.6 5.4 5.9.8 -4.3 4.1 1 5.8 -5.2 -2.8 -5.2 2.8 1 -5.8 -4.3 -4.1 5.9 -.8z" fill="#FFFFFF" />
+      <path d="M41 104 h38 l8 19 q-27 7 -54 0z" fill={c.pants} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+    </>)
+    : c.id === "nima" ? (<>
+      <rect x="38" y="76" width="44" height="40" rx="14" fill={c.top} stroke={INK} strokeWidth="2.5" />
+      <path d="M38 90 h44 M38 100 h44" stroke="#FFFFFF" strokeWidth="4.5" opacity="0.85" />
+      <path d="M52 76 l8 9 l8 -9z" fill="#0B5A54" />
+    </>)
+    : (<>
+      <path d="M40 80 a20 14 0 0 1 40 0 l0 6 h-40z" fill="#2E4BDB" />
+      <rect x="38" y="76" width="44" height="40" rx="14" fill={c.top} stroke={INK} strokeWidth="2.5" />
+      <path d="M54 82 v10 M66 82 v10" stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" />
+      <circle cx="54" cy="94" r="2.6" fill="#FFB000" /><circle cx="66" cy="94" r="2.6" fill="#FFB000" />
+      <rect x="47" y="101" width="26" height="13" rx="5" fill="#2E4BDB" stroke={INK} strokeWidth="2" />
+    </>);
+  const hairBack =
+    c.hairStyle === "long" ? (<>
+      <path d="M35 42 q-6 46 4 66 l13 0 q-7 -34 -5 -58z M85 42 q6 46 -4 66 l-13 0 q7 -34 5 -58z" fill={c.hair} />
+      <g fill={c.hair}><circle cx="88" cy="66" r="7" /><circle cx="91" cy="80" r="6.4" /><circle cx="93" cy="93" r="5.8" /></g>
+      <circle cx="94" cy="103" r="4" fill="#FFB000" />
+    </>)
+    : c.hairStyle === "curly" ? (
+      <g fill={c.hair}>
+        <circle cx="36" cy="40" r="14" /><circle cx="84" cy="40" r="14" />
+        <circle cx="33" cy="58" r="11" /><circle cx="87" cy="58" r="11" />
+        <circle cx="40" cy="72" r="8" /><circle cx="80" cy="72" r="8" />
+      </g>
+    ) : null;
+  const hairTop =
+    c.hairStyle === "curly" ? (
+      <g fill={c.hair}>
+        <circle cx="43" cy="29" r="13" /><circle cx="60" cy="23" r="14.5" /><circle cx="77" cy="29" r="13" />
+        <circle cx="51" cy="34" r="10" /><circle cx="69" cy="34" r="10" />
+      </g>
+    )
+    : c.hairStyle === "long" ? (<>
+      <path d="M35 47 q1 -27 25 -27 q24 0 25 27 q-13 -14 -25 -14 q-12 0 -25 14z" fill={c.hair} />
+      <g transform="translate(42 29)"><circle cx="0" cy="-5" r="4.4" fill="#EC4899" /><circle cx="5" cy="0" r="4.4" fill="#EC4899" /><circle cx="0" cy="5" r="4.4" fill="#EC4899" /><circle cx="-5" cy="0" r="4.4" fill="#EC4899" /><circle cx="0" cy="0" r="3.4" fill="#FFB000" /></g>
+    </>)
+    : c.id === "hugo" ? (<>
+      <path d="M36 46 q2 -25 24 -25 q22 0 24 25 q-12 -12 -24 -12 q-12 0 -24 12z" fill={c.hair} />
+      <path d="M40 34 a21 15 0 0 1 40 0z" fill="#FFB000" stroke={INK} strokeWidth="2.5" />
+      <path d="M40 34 q-14 1 -19 8 q10 4 20 1z" fill="#F97316" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+      <circle cx="60" cy="19" r="3.6" fill="#FF5A4E" stroke={INK} strokeWidth="2" />
+    </>)
+    : <path d="M36 45 q2 -25 24 -25 q22 0 24 25 q-12 -12 -24 -12 q-12 0 -24 12z" fill={c.hair} />;
+  const brows =
+    mood === "hello" ? <path d="M43 41 q7 -5 14 -2 M63 39 q7 -3 14 2" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+    : mood === "thinking" ? <path d="M43 38 q7 -5 14 -2 M64 43 h13" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+    : mood === "oops" ? <path d="M43 40 l13 5 M77 40 l-13 5" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+    : null;
+  const eyes =
+    mood === "happy" ? <path d="M44 51 q6 -7 12 0 M64 51 q6 -7 12 0" fill="none" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />
+    : mood === "thinking" ? <><circle cx="54" cy="48" r="3.4" fill={INK} /><circle cx="72" cy="48" r="3.4" fill={INK} /></>
+    : <><circle cx="50" cy="50" r="3.6" fill={INK} /><circle cx="70" cy="50" r="3.6" fill={INK} />
+        <circle cx="51.4" cy="48.6" r="1.2" fill="#FFFFFF" /><circle cx="71.4" cy="48.6" r="1.2" fill="#FFFFFF" /></>;
   const mouth =
-    mood === "happy" ? <path d="M50 60 q10 12 20 0 q-10 4 -20 0" fill="#8A3B2E" />
-    : mood === "hello" ? <path d="M51 60 q9 9 18 0" stroke={INK} strokeWidth="3.4" fill="none" strokeLinecap="round" />
-    : mood === "thinking" ? <path d="M54 64 q6 -3 12 0" stroke={INK} strokeWidth="3.2" fill="none" strokeLinecap="round" />
-    : <ellipse cx="60" cy="64" rx="5" ry="6.5" fill="#8A3B2E" />;
-  const hairBack = c.hairStyle === "long"
-    ? <path d="M34 44 q-4 44 6 58 l10 0 q-6 -30 -4 -52 Z M86 44 q4 44 -6 58 l-10 0 q6 -30 4 -52 Z" fill={c.hair} />
-    : c.hairStyle === "curly"
-      ? <g fill={c.hair}><circle cx="38" cy="42" r="13" /><circle cx="82" cy="42" r="13" /><circle cx="44" cy="60" r="11" /><circle cx="76" cy="60" r="11" /></g>
-      : null;
-  const hairTop = c.hairStyle === "curly"
-    ? <g fill={c.hair}><circle cx="44" cy="30" r="13" /><circle cx="60" cy="24" r="14" /><circle cx="76" cy="30" r="13" /></g>
-    : c.hairStyle === "long"
-      ? <path d="M36 46 q2 -26 24 -26 q22 0 24 26 q-12 -13 -24 -13 q-12 0 -24 13 Z" fill={c.hair} />
-      : <path d="M37 44 q3 -24 23 -24 q20 0 23 24 q-11 -11 -23 -11 q-12 0 -23 11 Z" fill={c.hair} />;
+    mood === "happy" ? (<>
+      <path d="M48 59 q12 15 24 0 q-12 5 -24 0z" fill="#8A3B2E" />
+      <path d="M54 67 q6 4 12 0 q-2 5 -6 5 q-4 0 -6 -5z" fill="#FF8FA3" />
+    </>)
+    : mood === "hello" ? <path d="M49 59 q11 11 22 0 q-11 4 -22 0z" fill="#8A3B2E" />
+    : mood === "thinking" ? <path d="M54 65 q6 -3 11 1" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
+    : <path d="M50 66 q4 -4 8 0 q4 4 8 0 q3 -3 5 -1" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />;
+  const bodyTilt = mood === "happy" ? "translate(0 -7)" : mood === "oops" ? "translate(0 3)" : mood === "thinking" ? "rotate(2 60 100)" : "rotate(-2 60 100)";
+  const headTilt = mood === "thinking" ? "rotate(6 60 52)" : mood === "oops" ? "rotate(-5 60 52)" : mood === "happy" ? "rotate(-3 60 52)" : "rotate(3 60 52)";
   return (
     <svg width={size} height={size * 1.25} viewBox="0 0 120 150" role="img"
       aria-label={`${c.name} — ${mood}`} className="shrink-0">
-      {hairBack}
-      <rect x="44" y="112" width="13" height="28" rx="6" fill={c.pants} />
-      <rect x="63" y="112" width="13" height="28" rx="6" fill={c.pants} />
-      <ellipse cx="49" cy="143" rx="10" ry="5" fill={INK} />
-      <ellipse cx="71" cy="143" rx="10" ry="5" fill={INK} />
-      <rect x="38" y="80" width="44" height="40" rx="16" fill={c.top} />
-      <circle cx="60" cy="98" r="7" fill="#FFFFFF" opacity="0.85" />
-      {arms}
-      <circle cx="60" cy="50" r="24" fill={c.skin} />
-      {c.beard && <path d="M42 56 q2 20 18 20 q16 0 18 -20 q-8 8 -18 8 q-10 0 -18 -8 Z" fill={c.hair} opacity="0.9" />}
-      {hairTop}
-      {eyes}
-      {mouth}
-      {(mood === "happy" || mood === "hello") && <>
-        <circle cx="43" cy="59" r="4.5" fill="#FF9D8A" opacity="0.8" />
-        <circle cx="77" cy="59" r="4.5" fill="#FF9D8A" opacity="0.8" />
-      </>}
-      {mood === "oops" && <path d="M92 34 q7 10 0 15 q-7 -5 0 -15" fill="#0EA5E9" />}
-      {mood === "thinking" && (
-        <g>
-          <circle cx="97" cy="26" r="12" fill="#FFFFFF" stroke={INK} strokeWidth="2.5" />
-          <text x="97" y="32" textAnchor="middle" fontSize="16" fontWeight="800" fill={INK} fontFamily="'Baloo 2',sans-serif">?</text>
+      <ellipse cx="60" cy="145" rx={mood === "happy" ? 22 : 30} ry="5" fill={INK} opacity="0.13" />
+      <g transform={bodyTilt}>
+        {hairBack}
+        {legs}
+        {torso}
+        {arms}
+        <g transform={headTilt}>
+          <circle cx="36" cy="52" r="6" fill={c.skin} />
+          <circle cx="84" cy="52" r="6" fill={c.skin} />
+          {c.id === "sara" && <><circle cx="35" cy="61" r="3.4" fill="#FFB000" stroke={INK} strokeWidth="1.6" /><circle cx="85" cy="61" r="3.4" fill="#FFB000" stroke={INK} strokeWidth="1.6" /></>}
+          {c.id === "lina" && <g fill="none" stroke="#FFB000" strokeWidth="2.6"><circle cx="34" cy="63" r="5" /><circle cx="86" cy="63" r="5" /></g>}
+          <circle cx="60" cy="50" r="24" fill={c.skin} />
+          {c.beard && <path d="M41 54 q1 22 19 22 q18 0 19 -22 q-9 9 -19 9 q-10 0 -19 -9z" fill={c.hair} opacity="0.92" />}
+          {hairTop}
+          {brows}
+          {eyes}
+          {c.id === "nima" && (
+            <g fill="none" stroke={INK} strokeWidth="2.8">
+              <rect x="40" y="42" width="17" height="15" rx="6" /><rect x="63" y="42" width="17" height="15" rx="6" />
+              <path d="M57 48 h6 M40 47 l-5 -2 M80 47 l5 -2" />
+            </g>
+          )}
+          <path d="M60 54 q3 4 0 7" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" opacity="0.55" />
+          {(c.id === "lina" || c.id === "hugo") && (
+            <g fill={INK} opacity="0.45">
+              <circle cx="45" cy="58" r="1.3" /><circle cx="50" cy="60" r="1.3" /><circle cx="70" cy="60" r="1.3" /><circle cx="75" cy="58" r="1.3" />
+            </g>
+          )}
+          {mouth}
+          {(mood === "happy" || mood === "hello") && <>
+            <circle cx="42" cy="59" r="5" fill="#FF9D8A" opacity="0.85" />
+            <circle cx="78" cy="59" r="5" fill="#FF9D8A" opacity="0.85" />
+          </>}
         </g>
-      )}
+        {mood === "oops" && <path d="M94 30 q8 11 0 17 q-8 -6 0 -17" fill="#0EA5E9" stroke={INK} strokeWidth="2" />}
+        {mood === "thinking" && (
+          <g>
+            <circle cx="98" cy="22" r="12.5" fill="#FFFFFF" stroke={INK} strokeWidth="2.5" />
+            <circle cx="86" cy="36" r="3.4" fill="#FFFFFF" stroke={INK} strokeWidth="2" />
+            <text x="98" y="29" textAnchor="middle" fontSize="17" fontWeight="800" fill={INK} fontFamily="'Baloo 2',sans-serif">?</text>
+          </g>
+        )}
+      </g>
     </svg>
+  );
+}
+
+/* Reusable full-width lesson-intro scene: classroom or city background in the
+   unit colour world, traveller in front, title on a readable white panel.
+   Later lessons reuse this with their own variant/colour. */
+function IntroScene({ color, variant, character, mood, kicker, title, subtitle, quote, quoteFa }: {
+  color: string;
+  variant: "classroom" | "city";
+  character: CharId;
+  mood: Mood;
+  kicker: string;
+  title: string;
+  subtitle: string;
+  quote: string;
+  quoteFa: string;
+}) {
+  const baloo = "'Baloo 2','Vazirmatn',sans-serif";
+  return (
+    <div className="overflow-hidden rounded-[32px] shadow-lg" style={{ background: color }}>
+      <div className="relative">
+        <svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" className="block h-[248px] w-full sm:h-[340px]"
+          role="img" aria-label={variant === "classroom" ? "تصویر کلاس درس با تخته و پنجره" : "تصویر خیابان شهر"}>
+          {variant === "classroom" ? (<>
+            <rect width="800" height="400" fill={color} />
+            <rect y="318" width="800" height="82" fill="#17172B" opacity="0.22" />
+            <path d="M0 26 Q200 66 400 30 Q600 -4 800 34" fill="none" stroke="#FFFFFF" strokeWidth="4" opacity="0.8" />
+            {["#FF5A4E", "#FFB000", "#00A676", "#EC4899", "#8E5CF7", "#0EA5E9", "#F97316", "#FF5A4E", "#FFB000", "#00A676"].map((f, i) => (
+              <path key={i} d={`M${36 + i * 78} ${34 + Math.sin(i * 1.4) * 10} l34 4 l-15 34z`} fill={f} />
+            ))}
+            <rect x="196" y="86" width="360" height="196" rx="16" fill="#14532D" stroke="#8A5A2B" strokeWidth="12" />
+            <text x="248" y="172" fontSize="76" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>A</text>
+            <text x="330" y="172" fontSize="76" fontWeight="800" fill="#FFE9A8" fontFamily={baloo}>B</text>
+            <text x="412" y="172" fontSize="76" fontWeight="800" fill="#FFFFFF" fontFamily={baloo}>é</text>
+            <path d="M232 214 c60 -12 120 8 180 -4 M232 244 h170" fill="none" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" opacity="0.7" />
+            <rect x="596" y="84" width="150" height="196" rx="14" fill="#BFE3FF" stroke="#FFFFFF" strokeWidth="10" />
+            <path d="M671 84 v196 M596 182 h150" stroke="#FFFFFF" strokeWidth="8" />
+            <circle cx="716" cy="122" r="24" fill="#FFB000" />
+            <path d="M596 280 l40 -52 l34 34 l30 -44 l46 62z" fill="#2E4BDB" opacity="0.75" />
+            <circle cx="116" cy="130" r="42" fill="#FFFFFF" stroke="#17172B" strokeWidth="7" />
+            <path d="M116 130 v-26 M116 130 l18 12" stroke="#17172B" strokeWidth="7" strokeLinecap="round" />
+            <rect x="52" y="216" width="86" height="118" rx="10" fill="#F97316" stroke="#17172B" strokeWidth="5" />
+            <circle cx="122" cy="278" r="6" fill="#FFFFFF" />
+            <g fill="#17172B" opacity="0.38">
+              <path d="M250 400 v-44 h110 v44z M470 400 v-44 h110 v44z" />
+            </g>
+            <g><rect x="286" y="330" width="52" height="12" rx="5" fill="#FFB000" /><rect x="506" y="330" width="52" height="12" rx="5" fill="#FF5A4E" /></g>
+            <path d="M700 400 q-6 -52 22 -78 M722 322 q26 -6 34 16 q-24 10 -34 -16 M722 322 q-28 -12 -40 8 q22 14 40 -8" fill="none" stroke="#00A676" strokeWidth="9" strokeLinecap="round" />
+            <path d="M684 400 h76 l-10 -44 h-56z" fill="#EC4899" />
+          </>) : (<>
+            <rect width="800" height="400" fill={color} />
+            <circle cx="690" cy="78" r="44" fill="#FFB000" />
+            <g fill="#FFFFFF" opacity="0.92">
+              <ellipse cx="150" cy="72" rx="72" ry="26" /><ellipse cx="420" cy="52" rx="58" ry="20" />
+            </g>
+            {([[30, 150, 120, "#2E4BDB"], [160, 104, 104, "#17172B"], [276, 176, 92, "#8E5CF7"], [380, 122, 118, "#14532D"], [512, 164, 96, "#B23A2E"], [622, 116, 108, "#0B5A54"]] as const).map(([x, y, w, f], i) => (
+              <g key={i}>
+                <rect x={x} y={y} width={w} height={400 - y} fill={f} opacity="0.88" />
+                {[0, 1, 2].map((r) => [0, 1].map((colI) => (
+                  <rect key={`${r}-${colI}`} x={x + 16 + colI * (w / 2)} y={y + 24 + r * 52} width="24" height="30" rx="4" fill="#FFE9A8" opacity="0.95" />
+                )))}
+              </g>
+            ))}
+            <rect y="338" width="800" height="62" fill="#17172B" opacity="0.35" />
+            <path d="M0 368 h800" stroke="#FFFFFF" strokeWidth="6" strokeDasharray="36 28" opacity="0.8" />
+            <circle cx="96" cy="286" r="40" fill="#00A676" /><rect x="90" y="314" width="12" height="42" fill="#8A5A2B" />
+            <path d="M560 318 h150 l-14 -34 h-122z" fill="#FF5A4E" />
+            <path d="M574 284 l12 34 M612 284 l6 34 M650 284 v34 M688 284 l-8 34" stroke="#FFFFFF" strokeWidth="7" />
+          </>)}
+        </svg>
+        <p dir="ltr" className="font-baloo absolute left-4 top-4 rounded-full bg-white px-4 py-1.5 text-[15px] font-extrabold shadow" style={{ color: INK }}>
+          {kicker}
+        </p>
+        <div className="absolute bottom-0 left-3 sm:left-8" aria-hidden="true">
+          <span key={mood} className="mood-pop block">
+            <Traveller id={character} mood={mood} size={128} />
+          </span>
+        </div>
+      </div>
+      <div className="relative mx-4 -mt-8 mb-5 rounded-[26px] bg-white p-5 shadow-lg sm:mx-6" style={{ color: INK }}>
+        <h2 dir="ltr" className="font-baloo text-left text-4xl font-extrabold leading-tight sm:text-5xl">{title}</h2>
+        <p className="mt-1 text-lg font-extrabold" style={{ color: "#4A4A63" }}>{subtitle}</p>
+        <p dir="ltr" className="font-baloo mt-3 text-left text-2xl font-bold" style={{ color }}>« {quote} »</p>
+        <p className="font-bold" style={{ color: "#4A4A63" }}>{quoteFa}</p>
+      </div>
+    </div>
   );
 }
 
@@ -2689,10 +3035,11 @@ function HomePath({ learner, character, streak, onOpenUnit, onOpenLesson, onOpen
       if (!row || !wrap) return;
       const r = row.getBoundingClientRect();
       const w = wrap.getBoundingClientRect();
-      const onLeft = currentUnit % 2 === 0;
+      // traveller stands in the empty side of the path, never over the city card text
+      const cardOnRight = currentUnit % 2 === 0;
       setPos({
-        top: r.top - w.top + r.height / 2 - 52,
-        left: onLeft ? w.width - 96 : 8,
+        top: r.top - w.top + r.height / 2 - 46,
+        left: cardOnRight ? 2 : w.width - 74,
       });
     };
     measure();
@@ -2762,7 +3109,7 @@ function HomePath({ learner, character, streak, onOpenUnit, onOpenLesson, onOpen
         {pos && (
           <div className="path-traveller pointer-events-none absolute z-20" style={{ top: pos.top, left: pos.left }} aria-hidden="true">
             <div className="traveller-bob rounded-[20px] bg-white/95 px-1.5 pt-1.5 shadow-lg">
-              <Traveller id={character} mood="hello" size={64} />
+              <Traveller id={character} mood="hello" size={56} />
             </div>
           </div>
         )}
@@ -2833,25 +3180,32 @@ function HomePath({ learner, character, streak, onOpenUnit, onOpenLesson, onOpen
 const CITY_STEPS = [
   { id: "arrive", fr: "Arrive", fa: "رسیدن" },
   { id: "talk", fr: "Talk", fa: "گفت‌وگو" },
-  { id: "market", fr: "Market", fa: "بازار واژه‌ها" },
-  { id: "workshop", fr: "Workshop", fa: "کارگاه گرامر" },
+  { id: "market", fr: "Words", fa: "واژه‌ها" },
+  { id: "workshop", fr: "Grammar", fa: "گرامر" },
   { id: "listen", fr: "Listen", fa: "شنیدن" },
   { id: "speak", fr: "Speak & write", fa: "گفتن و نوشتن" },
   { id: "postcard", fr: "Postcard", fa: "کارت‌پستال" },
 ] as const;
 type CityStep = (typeof CITY_STEPS)[number]["id"];
 
-function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBack, onHome, onNextLesson, onOpenMap }: {
+function Lesson01({ lesson, learner, character, media, streak, pin, onTogglePin, night, onToggleNight,
+  onRate, onComplete, onBack, onHome, onNextLesson, onOpenMap, onChangeCharacter }: {
   lesson: Lesson;
   learner: Learner;
   character: CharId;
   media: Media;
+  streak: number;
+  pin: boolean;
+  onTogglePin: () => void;
+  night: boolean;
+  onToggleNight: () => void;
   onRate: (id: string, known: boolean) => void;
   onComplete: (id: string) => void;
   onBack: () => void;
   onHome: () => void;
   onNextLesson: (id: string) => void;
   onOpenMap: (pointId: string) => void;
+  onChangeCharacter: () => void;
 }) {
   const c = charOf(character);
   const col = CITY[0]!;
@@ -2866,6 +3220,18 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
   const [bilanAnswers, setBilanAnswers] = useState<(number | null)[]>(lesson.bilan.map(() => null));
   const [canDo, setCanDo] = useState<boolean[]>(lesson.canDo.map(() => false));
   const [stamped, setStamped] = useState(learner.done.includes(lesson.id));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [answerMood, setAnswerMood] = useState<Mood | null>(null);
+  const [moodTick, setMoodTick] = useState(0);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const firstMenuRef = useRef<HTMLButtonElement>(null);
+  const reportMood = useCallback((m: Mood) => {
+    setAnswerMood(m);
+    setMoodTick((t) => t + 1);
+  }, []);
+  const moodCtx = useMemo(() => ({ character, report: reportMood }), [character, reportMood]);
+  useEffect(() => { if (menuOpen) firstMenuRef.current?.focus(); }, [menuOpen]);
   const done = learner.done.includes(lesson.id);
   const bilanDone = bilanAnswers.every((a) => a !== null);
   const bilanScore = lesson.bilan.filter((q, i) => bilanAnswers[i] === q.answer).length;
@@ -2882,29 +3248,48 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
   const stepIndex = CITY_STEPS.findIndex((s) => s.id === step);
   const go = (nextStep: CityStep, nextSub = 0) => {
     stopSpeech();
+    setAnswerMood(null);
     setStep(nextStep);
     setSub(nextSub);
     window.scrollTo({ top: 0 });
   };
   const next = () => {
-    if (sub + 1 < subCount[step]) { setSub(sub + 1); window.scrollTo({ top: 0 }); return; }
+    if (sub + 1 < subCount[step]) { setAnswerMood(null); setSub(sub + 1); window.scrollTo({ top: 0 }); return; }
     const n = CITY_STEPS[stepIndex + 1];
     if (n) go(n.id);
   };
   const back = () => {
-    if (sub > 0) { setSub(sub - 1); window.scrollTo({ top: 0 }); return; }
+    if (sub > 0) { setAnswerMood(null); setSub(sub - 1); window.scrollTo({ top: 0 }); return; }
     const p = CITY_STEPS[stepIndex - 1];
     if (p) go(p.id, subCount[p.id] - 1);
     else onBack();
   };
-  const mood: Mood =
+  const restart = () => {
+    stopSpeech();
+    setMenuOpen(false);
+    setDiscovered(false);
+    setCollected([]);
+    setFlipped(null);
+    setFlying(null);
+    setBilanAnswers(lesson.bilan.map(() => null));
+    setCanDo(lesson.canDo.map(() => false));
+    setStamped(learner.done.includes(lesson.id));
+    go("arrive");
+  };
+  const closeMenu = (refocus = true) => {
+    setMenuOpen(false);
+    if (refocus) menuBtnRef.current?.focus();
+  };
+  const baseMood: Mood =
     step === "arrive" || step === "talk" ? "hello"
     : step === "market" ? "happy"
     : step === "postcard" ? (sub === 0 && bilanDone && bilanScore < lesson.bilan.length ? "oops" : "happy")
     : "thinking";
+  const mood: Mood = answerMood ?? baseMood;
 
   const collect = (w: string) => {
     if (collected.includes(w) || flying) return;
+    reportMood("happy");
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduced) { setCollected((x) => [...x, w]); return; }
     setFlying(w);
@@ -3068,60 +3453,136 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
   };
 
   const talkLines = lesson.dialogue.map((l) => adaptLine(l, character));
+  const stepInfo = CITY_STEPS[stepIndex]!;
 
   return (
+    <MoodCtx.Provider value={moodCtx}>
     <main className="mx-auto w-full max-w-3xl px-4 pb-40 sm:px-6" style={{ color: INK }}>
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <button type="button" onClick={back} className="flex items-center gap-1 font-extrabold" style={{ color: col.color }}>
-          <Icon name="back" size={18} /> برگشت
-        </button>
-        <button type="button" onClick={() => onOpenMap(g.mapPointId)}
-          className="flex items-center gap-1.5 rounded-full border-[3px] bg-white px-3.5 py-1.5 text-sm font-extrabold"
-          style={{ borderColor: "#E4E4F0", color: INK }}>
-          <Icon name="pinIcon" size={15} /> جای این درس روی نقشهٔ گرامر
-        </button>
+      {/* slim lesson bar: back · progress with step name · menu (all other actions) */}
+      <div className="sticky top-2 z-30 mt-2">
+        <div className="relative flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-1.5 shadow-lg"
+          style={{ background: col.color, color: col.on }}>
+          <button type="button" onClick={back} aria-label="برگشت به مرحلهٔ قبل"
+            className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/20 px-3 py-2 font-extrabold">
+            <Icon name="back" size={18} /> <span className="hidden min-[420px]:inline">برگشت</span>
+          </button>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="flex items-baseline justify-center gap-1.5 whitespace-nowrap leading-tight" role="status"
+              aria-label={`مرحلهٔ ${faNum(stepIndex + 1)} از ${faNum(CITY_STEPS.length)}: ${stepInfo.fa}${subCount[step] > 1 ? `، بخش ${faNum(sub + 1)} از ${faNum(subCount[step])}` : ""}`}>
+              <span dir="ltr" className="font-baloo text-[16px] font-extrabold min-[480px]:text-[19px]">{stepInfo.fr}</span>
+              <span className="text-[13px] font-extrabold opacity-95 min-[480px]:text-[15px]">
+                {stepInfo.fa}{subCount[step] > 1 ? ` · بخش ${faNum(sub + 1)}/${faNum(subCount[step])}` : ""}
+              </span>
+            </p>
+            <ol className="mt-1 flex items-center justify-center gap-1" aria-label="مراحل درس">
+              {CITY_STEPS.map((s, i) => (
+                <li key={s.id}>
+                  <button type="button" onClick={() => go(s.id)}
+                    aria-current={step === s.id ? "step" : undefined}
+                    aria-label={`رفتن به مرحلهٔ ${s.fa} (${s.fr})`}
+                    className="grid h-5 place-items-center px-0.5">
+                    <span className="block rounded-full transition-all"
+                      style={{
+                        width: step === s.id ? 26 : 10, height: 10,
+                        background: i < stepIndex ? "#00A676" : step === s.id ? "#FFFFFF" : "rgba(255,255,255,0.45)",
+                        boxShadow: i < stepIndex ? "inset 0 0 0 2px rgba(255,255,255,0.85)" : undefined,
+                      }} />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <span key={`${mood}-${moodTick}`} className="mood-pop block shrink-0" aria-hidden="true">
+            <Traveller id={character} mood={mood} size={30} />
+          </span>
+          <button ref={menuBtnRef} type="button" onClick={() => setMenuOpen((o) => !o)}
+            aria-haspopup="menu" aria-expanded={menuOpen} aria-label="منوی درس"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white font-extrabold shadow"
+            style={{ color: INK }}>
+            <Icon name={menuOpen ? "x" : "menu"} size={22} strokeWidth={2.4} />
+          </button>
+          {menuOpen && (
+            <>
+              <button type="button" aria-label="بستن منو" onClick={() => closeMenu()}
+                className="fixed inset-0 z-[-1] cursor-default" tabIndex={-1} />
+              <div role="menu" aria-label="منوی درس"
+                onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); closeMenu(); } }}
+                className="menu-in absolute left-0 top-[calc(100%+10px)] z-40 w-[min(320px,88vw)] overflow-hidden rounded-[26px] border-[3px] bg-white shadow-2xl"
+                style={{ borderColor: "#E4E4F0", color: INK }}>
+                <p className="flex items-center justify-between px-5 pb-1 pt-4 font-extrabold" style={{ color: "#4A4A63" }}>
+                  <span>درس ۰.۱ · {lesson.fa}</span>
+                  <span>{faNum(streak)} روز پیاپی</span>
+                </p>
+                <div className="p-2">
+                  <button ref={firstMenuRef} type="button" role="menuitem"
+                    onClick={() => { setMenuOpen(false); onOpenMap(g.mapPointId); }}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="pinIcon" size={20} /> جای این درس روی نقشهٔ گرامر
+                  </button>
+                  <button type="button" role="menuitemcheckbox" aria-checked={pin}
+                    onClick={onTogglePin}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="pinIcon" size={20} />
+                    <span className="flex-1">ترجمهٔ فارسی همیشه نشان داده شود</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: pin ? "#00A676" : "#B9B9CC" }}>
+                      {pin ? "روشن" : "خاموش"}
+                    </span>
+                  </button>
+                  <button type="button" role="menuitemcheckbox" aria-checked={slow}
+                    onClick={() => setSlow((v) => !v)}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="volume" size={20} />
+                    <span className="flex-1">صدای فرانسوی آهسته</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: slow ? "#00A676" : "#B9B9CC" }}>
+                      {slow ? "روشن" : "خاموش"}
+                    </span>
+                  </button>
+                  <button type="button" role="menuitemcheckbox" aria-checked={night}
+                    onClick={onToggleNight}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name={night ? "sun" : "moon"} size={20} />
+                    <span className="flex-1">حالت شب</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm text-white" style={{ background: night ? "#00A676" : "#B9B9CC" }}>
+                      {night ? "روشن" : "خاموش"}
+                    </span>
+                  </button>
+                  <button type="button" role="menuitem"
+                    onClick={() => { setMenuOpen(false); onChangeCharacter(); }}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="swap" size={20} /> تغییر مسافر ({c.fa})
+                  </button>
+                  <button type="button" role="menuitem" onClick={restart}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="restart" size={20} /> شروع دوبارهٔ درس
+                  </button>
+                  <button type="button" role="menuitem"
+                    onClick={() => { setMenuOpen(false); onHome(); }}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-right font-extrabold hover:bg-[#EEF1FF]">
+                    <Icon name="house" size={20} /> برگشت به مسیر سفر
+                  </button>
+                </div>
+                <p className="border-t-2 border-dashed px-5 py-3.5 text-sm font-bold leading-relaxed" style={{ borderColor: "#E4E4F0", color: "#4A4A63" }}>
+                  راهنما: روی هر جملهٔ فرانسوی نگه دار تا معنی فارسی‌اش بالای آن بیاید؛ دکمهٔ بلندگو صدای فرانسوی است و سرعتش از همین منو آهسته می‌شود.
+                </p>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
-      <nav aria-label="مراحل درس در شهر" className="mt-4">
-        <ol className="flex items-start justify-between gap-1">
-          {CITY_STEPS.map((s, i) => (
-            <li key={s.id} className="flex flex-1 flex-col items-center gap-1">
-              <button type="button" onClick={() => go(s.id)}
-                aria-current={step === s.id ? "step" : undefined}
-                aria-label={`مرحلهٔ ${faNum(i + 1)}: ${s.fa}`}
-                className="font-baloo grid h-10 w-10 place-items-center rounded-full text-lg font-extrabold"
-                style={{
-                  background: i < stepIndex ? "#00A676" : step === s.id ? col.color : "#E4E4F0",
-                  color: i <= stepIndex ? "#FFFFFF" : "#4A4A63",
-                }}>
-                {i < stepIndex ? <Icon name="check" size={18} strokeWidth={3} /> : i + 1}
-              </button>
-              <span className="hidden text-center text-[11px] font-extrabold leading-tight sm:block"
-                style={{ color: step === s.id ? INK : "#4A4A63" }}>{s.fa}</span>
-            </li>
-          ))}
-        </ol>
-        {subCount[step] > 1 && (
-          <p className="mt-2 text-center text-sm font-extrabold" style={{ color: "#4A4A63" }} role="status">
-            {CITY_STEPS[stepIndex]?.fa} · بخش {faNum(sub + 1)} از {faNum(subCount[step])}
-          </p>
-        )}
-      </nav>
-
       {step === "arrive" && (
-        <section aria-label="رسیدن به شهر" className="mt-5">
-          <div className="overflow-hidden rounded-[32px] p-6 text-center" style={{ background: col.color, color: col.on }}>
-            <p dir="ltr" className="font-baloo text-lg font-bold opacity-90">Unité 0 · Bienvenue · Leçon 0.1</p>
-            <div className="mx-auto mt-3 w-fit rounded-[28px] bg-white/95 px-4 pt-3">
-              <Traveller id={character} mood="hello" size={130} />
-            </div>
-            <h2 dir="ltr" className="font-baloo mt-3 text-5xl font-extrabold leading-tight">{lesson.title}</h2>
-            <p className="mt-1 text-lg font-extrabold">{lesson.fa} · حدود {faNum(lesson.minutes)} دقیقه</p>
-            <p dir="ltr" className="font-baloo mt-3 text-2xl font-bold">
-              « Bonjour ! Je suis {c.name}. Je suis {readyFr(character)} ! »
-            </p>
-            <p className="font-bold">{c.fa} به اولین شهر سفر رسیده و آماده است.</p>
-          </div>
+        <section aria-label="رسیدن به شهر" className="mt-4">
+          <IntroScene
+            color={col.color}
+            variant="classroom"
+            character={character}
+            mood={mood}
+            kicker="Unité 0 · Bienvenue · Leçon 0.1"
+            title={lesson.title}
+            subtitle={`${lesson.fa} · حدود ${faNum(lesson.minutes)} دقیقه`}
+            quote={`Bonjour ! Je suis ${c.name}. Je suis ${readyFr(character)} !`}
+            quoteFa={`${c.fa} به کلاس شهر اول رسیده و آماده است.`}
+          />
           <div className="mt-5 rounded-[28px] border-[3px] bg-white p-5" style={{ borderColor: "#E4E4F0" }}>
             <p dir="ltr" className="font-baloo text-left text-xl font-bold" style={{ color: col.color }}>
               À la fin de la leçon, je peux…
@@ -3144,14 +3605,14 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
         <section aria-label="گفت‌وگو" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
-              <Traveller id={character} mood="hello" size={64} />
+              <Traveller id={character} mood={mood} size={64} />
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Écoute et lis</h2>
               <p className="font-extrabold">گفت‌وگو در کلاس؛ روی هر جمله نگه دار تا فارسی‌اش بالای آن بیاید.</p>
             </div>
           </div>
-          <TalkBubbles lines={talkLines} character={character} />
+          <TalkBubbles lines={talkLines} character={character} slow={slow} />
         </section>
       )}
 
@@ -3172,11 +3633,11 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
               const isFlipped = flipped === item.w;
               return (
                 <li key={item.w} className={flying === item.w ? "fly-to-case" : ""}>
-                  <div className="flip-scene" style={{ height: 218 }}>
+                  <div className="flip-scene" style={{ height: 262 }}>
                     <div className={`flip-inner h-full ${isFlipped ? "flipped" : ""}`}>
                       <div className="flip-face flex w-full flex-col items-center rounded-[24px] border-[3px] bg-white p-3"
                         style={{ borderColor: isCollected ? "#00A676" : "#E4E4F0", opacity: isCollected ? 0.55 : 1 }}>
-                        <Pictogram icon={item.icon} color={item.c} size={72} />
+                        <span className="block h-[116px] w-full"><WordArt word={item.w} color={item.c} /></span>
                         <p className="font-fr mt-2 text-center text-[19px] font-semibold leading-tight">
                           <GenderMark a={item.a} /> {item.a ? item.w.replace(/^(le |la |l')/, "") : item.w}
                         </p>
@@ -3227,7 +3688,7 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
         <section aria-label="تمرین فلش‌کارت" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
-              <Traveller id={character} mood="happy" size={64} />
+              <Traveller id={character} mood={mood} size={64} />
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">Dans la valise</h2>
@@ -3237,7 +3698,8 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
           <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
             <Flashcards
               items={lesson.vocab.map((item) => ({ id: `core-${lesson.id}-${item.w}`, v: item }))}
-              strength={learner.strength} onRate={onRate} titleFa="تمرین فلش‌کارت همین درس" />
+              strength={learner.strength} bigArt titleFa="تمرین فلش‌کارت همین درس"
+              onRate={(id, known) => { reportMood(known ? "happy" : "oops"); onRate(id, known); }} />
           </div>
         </section>
       )}
@@ -3246,7 +3708,7 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
         <section aria-label="کارگاه گرامر" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
-              <Traveller id={character} mood="thinking" size={64} />
+              <Traveller id={character} mood={mood} size={64} />
             </div>
             <div className="min-w-0">
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">{lesson.grammar.title.fr}</h2>
@@ -3261,7 +3723,7 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
         <section aria-label="شنیدن" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
-              <Traveller id={character} mood="thinking" size={64} />
+              <Traveller id={character} mood={mood} size={64} />
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">
@@ -3271,7 +3733,7 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
             </div>
           </div>
           <div className="mt-5 rounded-[28px] border-[3px] bg-white p-4 sm:p-5" style={{ borderColor: "#E4E4F0" }}>
-            {sub === 0 ? <PhonetiqueBlock lesson={lesson} /> : <ListeningBlock lesson={lesson} />}
+            {sub === 0 ? <PhonetiqueBlock lesson={lesson} /> : <ListeningBlock lesson={lesson} slow={slow} />}
           </div>
         </section>
       )}
@@ -3280,7 +3742,7 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
         <section aria-label="گفتن و نوشتن" className="mt-5">
           <div className="flex items-end gap-3 rounded-[28px] p-4" style={{ background: col.color, color: col.on }}>
             <div className="rounded-[20px] bg-white/95 px-2 pt-2">
-              <Traveller id={character} mood="thinking" size={64} />
+              <Traveller id={character} mood={mood} size={64} />
             </div>
             <div>
               <h2 dir="ltr" className="font-baloo text-left text-3xl font-extrabold">À toi de parler</h2>
@@ -3315,7 +3777,7 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
                     const right = j === q.answer;
                     return (
                       <button key={opt} type="button" aria-pressed={picked}
-                        onClick={() => setBilanAnswers((a) => a.map((v, k) => (k === i ? j : v)))}
+                        onClick={() => { setBilanAnswers((a) => a.map((v, k) => (k === i ? j : v))); reportMood(j === q.answer ? "happy" : "oops"); }}
                         className="font-fr rounded-2xl border-[3px] px-4 py-2.5 text-left text-[17px] font-medium"
                         style={{
                           borderColor: bilanAnswers[i] !== null && right ? "#00A676" : picked ? "#FF5A4E" : "#E4E4F0",
@@ -3446,17 +3908,18 @@ function Lesson01({ lesson, learner, character, media, onRate, onComplete, onBac
         </div>
       </div>
     </main>
+    </MoodCtx.Provider>
   );
 }
 
-function TalkBubbles({ lines, character }: {
+function TalkBubbles({ lines, character, slow }: {
   lines: { who: string; fr: string; fa: string }[];
   character: CharId;
+  slow: boolean;
 }) {
   const c = charOf(character);
   const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [slow, setSlow] = useState(false);
   const [current, setCurrent] = useState(-1);
   useEffect(() => {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -3485,11 +3948,6 @@ function TalkBubbles({ lines, character }: {
           className="font-baloo flex items-center gap-2 rounded-full px-5 py-2.5 text-lg font-extrabold text-white"
           style={{ background: "#FF5A4E", color: INK }}>
           <Icon name={playing ? "stop" : "play"} size={18} /> {playing ? "توقف" : "پخش کل گفت‌وگو"}
-        </button>
-        <button type="button" onClick={() => setSlow((s) => !s)} aria-pressed={slow}
-          className="rounded-full border-[3px] bg-white px-4 py-2 font-extrabold"
-          style={{ borderColor: slow ? "#3D5AFE" : "#E4E4F0", color: slow ? "#3D5AFE" : "#4A4A63" }}>
-          سرعت آهسته {slow ? "روشن" : "خاموش"}
         </button>
         {shown < lines.length && (
           <button type="button" onClick={() => setShown(lines.length)}
@@ -3628,6 +4086,7 @@ export function App() {
   const [anchorGrammar, setAnchorGrammar] = useState(false);
   const [ready, setReady] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [chooseReturn, setChooseReturn] = useState<View | null>(null);
   const character = charOf(learner.character).id;
   const showChoose = ready && (!learner.character || choosing);
   const newSurface = showChoose || view.name === "home" || (view.name === "lesson" && view.id === "0-1");
@@ -3639,7 +4098,7 @@ export function App() {
       <div dir="rtl" data-theme={night ? "night" : "day"} className="font-fa min-h-screen"
         style={{ background: newSurface ? "#FFFFFF" : "var(--bg)", color: newSurface ? INK : "var(--text)" }}>
         <SafeAreaTopScrim backgroundColor={newSurface ? "#FFFFFF" : "var(--bg)"} />
-        {!showChoose && (<header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-4 sm:px-6">
+        {!showChoose && !(view.name === "lesson" && view.id === "0-1") && (<header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-4 sm:px-6">
           <button type="button" onClick={() => setView({ name: "home" })} aria-label="برگشت به فهرست دوره"
             className="flex items-baseline gap-2">
             <span dir="ltr" className="font-baloo text-[28px] font-extrabold">Ligne <span style={{ color: "#3D5AFE" }}>A1</span></span>
@@ -3679,7 +4138,7 @@ export function App() {
         {showChoose ? (
           <ChooseScreen current={learner.character}
             onCancel={learner.character ? () => setChoosing(false) : undefined}
-            onPick={(id) => { update({ ...learner, character: id }); setChoosing(false); go({ name: "home" }); }} />
+            onPick={(id) => { update({ ...learner, character: id }); setChoosing(false); go(chooseReturn ?? { name: "home" }); setChooseReturn(null); }} />
         ) : view.name === "home" && (
           <HomePath learner={learner} character={character} streak={streak}
             onOpenUnit={(n) => go({ name: "unit", n })}
@@ -3711,11 +4170,14 @@ export function App() {
         {!showChoose && view.name === "lesson" && lessonEntry && lessonEntry.lesson.id === "0-1" && (
           <Lesson01 key="0-1" lesson={lessonEntry.lesson} learner={learner} character={character}
             media={lessonEntry.content.media[lessonEntry.lesson.mediaIndex] ?? lessonEntry.content.media[0]!}
+            streak={streak} pin={pin} onTogglePin={() => setPin((v) => !v)}
+            night={night} onToggleNight={() => setNight((v) => !v)}
             onRate={rate} onComplete={completeLesson}
             onBack={() => go({ name: "unit", n: 0 })}
             onHome={() => go({ name: "home" })}
             onNextLesson={(id) => go({ name: "lesson", id })}
-            onOpenMap={(pointId) => go({ name: "map", focus: pointId })} />
+            onOpenMap={(pointId) => go({ name: "map", focus: pointId })}
+            onChangeCharacter={() => { setChooseReturn(view); setChoosing(true); }} />
         )}
         {!showChoose && view.name === "lesson" && lessonEntry && lessonEntry.lesson.id !== "0-1" && (
           <LessonView key={lessonEntry.lesson.id}

@@ -91,9 +91,20 @@
   0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); }
 }
 .traveller-bob { animation: traveller-bob 2.2s ease-in-out infinite; }
+@keyframes mood-pop {
+  0% { transform: scale(0.82) rotate(-3deg); }
+  55% { transform: scale(1.12) rotate(2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.mood-pop { animation: mood-pop 0.38s ease-out both; transform-origin: 50% 85%; }
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.menu-in { animation: menu-in 0.22s ease-out both; transform-origin: top left; }
 .path-traveller { transition: top 0.5s ease-in-out, inset-inline-start 0.5s ease-in-out; }
 @media (prefers-reduced-motion: reduce) {
-  .bubble-in, .fly-to-case, .case-bounce, .stamp-in, .block-snap, .traveller-bob { animation: none; }
+  .bubble-in, .fly-to-case, .case-bounce, .stamp-in, .block-snap, .traveller-bob, .mood-pop, .menu-in { animation: none; }
   .path-traveller { transition: none; }
 }
 .font-fr { font-family: "Jost", "Vazirmatn", system-ui, sans-serif; }
