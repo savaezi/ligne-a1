@@ -796,15 +796,30 @@ function HoldSentence({ fr, fa, mark }: { fr: string; fa: string; mark: string }
   );
 }
 
-function Feedback({ ok, why }: { ok: boolean; why: FrFa }) {
+const ACCENT_WHY: FrFa = {
+  fr: "Presque ! Vérifie l'accent : en français, l'accent fait partie du mot. Écris-le avec l'accent, puis réessaie.",
+  fa: "نزدیک شدی! نشانهٔ روی حرف را چک کن؛ در فرانسه نشانه بخشی از کلمه است. با نشانه بنویس و دوباره امتحان کن.",
+};
+
+function Feedback({ ok, why, almost }: { ok: boolean; why: FrFa; almost?: boolean }) {
   return (
-    <div role="status" className="mt-3 rounded-xl px-3 py-2" style={{ background: ok ? "var(--sage)" : "var(--rose)" }}>
-      <p dir="ltr" className="font-fr text-left text-[16px] font-bold" style={{ color: ok ? "var(--teal-dark)" : "var(--coral)" }}>
-        {ok ? "Bravo, c'est correct !" : "Pas encore."}
+    <div role="status" className="mt-3 rounded-xl px-3 py-2"
+      style={{ background: ok ? "var(--sage)" : almost ? "var(--sand)" : "var(--rose)" }}>
+      <p dir="ltr" className="font-fr text-left text-[16px] font-bold"
+        style={{ color: ok ? "var(--teal-dark)" : almost ? "#9A6B2F" : "var(--coral)" }}>
+        {ok ? "Bravo, c'est correct !" : almost ? "Presque ! Vérifie l'accent." : "Pas encore."}
       </p>
       <FrFaText t={why} block className="text-[16px] font-medium" />
     </div>
   );
+}
+
+type TypedState = null | "right" | "accent" | "wrong";
+const exactNorm = (s: string) => s.trim().toLowerCase().normalize("NFC").replace(/[’]/g, "'").replace(/\s+/g, " ");
+function checkTyped(value: string, answers: string[]): Exclude<TypedState, null> {
+  if (answers.some((a) => exactNorm(a) === exactNorm(value))) return "right";
+  if (answers.some((a) => norm(a) === norm(value))) return "accent";
+  return "wrong";
 }
 
 const KIND_LABEL: Record<GExercise["kind"], [string, string]> = {
@@ -815,6 +830,7 @@ const KIND_LABEL: Record<GExercise["kind"], [string, string]> = {
   transform: ["Transforme", "تبدیل کن"],
   listen: ["Écoute et écris", "گوش کن و بنویس"],
   free: ["À toi d'écrire", "نوبت توست بنویسی"],
+  tap: ["Touche la lettre muette", "حرف ساکت را بزن"],
 };
 
 function GChoice({ ex, onAnswered }: { ex: Extract<GExercise, { kind: "choose" }>; onAnswered?: () => void }) {
@@ -890,8 +906,8 @@ function GMatch({ ex }: { ex: Extract<GExercise, { kind: "match" }> }) {
 
 function GFill({ ex }: { ex: Extract<GExercise, { kind: "fill" | "transform" }> }) {
   const [value, setValue] = useState("");
-  const [state, setState] = useState<null | boolean>(null);
-  const check = () => setState(ex.answer.some((a) => norm(a) === norm(value)));
+  const [state, setState] = useState<TypedState>(null);
+  const check = () => setState(checkTyped(value, ex.answer));
   return (
     <div>
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
@@ -901,7 +917,7 @@ function GFill({ ex }: { ex: Extract<GExercise, { kind: "fill" | "transform" }> 
           onKeyDown={(e) => { if (e.key === "Enter") check(); }}
           aria-label="جای خالی را پر کن" autoComplete="off" autoCapitalize="none"
           className="w-40 rounded-lg border-2 px-3 py-1.5 text-center font-semibold"
-          style={{ borderColor: state === true ? "var(--teal)" : state === false ? "var(--coral)" : "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
+          style={{ borderColor: state === "right" ? "var(--teal)" : state === "accent" ? "var(--mustard)" : state === "wrong" ? "var(--coral)" : "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
         <span>{ex.after}</span>
         <button type="button" onClick={check} className="rounded-full px-4 py-1.5 text-base font-extrabold text-white" style={{ background: "var(--teal)" }}>
           بررسی
@@ -909,12 +925,13 @@ function GFill({ ex }: { ex: Extract<GExercise, { kind: "fill" | "transform" }> 
       </div>
       {state !== null && (
         <>
-          {state === false && (
+          {state === "wrong" && (
             <p dir="ltr" className="font-fr mt-2 text-left text-[16px] font-bold" style={{ color: "var(--coral)" }}>
               La bonne réponse : « {ex.answer[0]} »
             </p>
           )}
-          <Feedback ok={state} why={ex.why} />
+          <Feedback ok={state === "right"} almost={state === "accent"}
+            why={state === "accent" ? ACCENT_WHY : ex.why} />
         </>
       )}
     </div>
@@ -972,9 +989,9 @@ function GReorder({ ex }: { ex: Extract<GExercise, { kind: "reorder" }> }) {
 
 function GListen({ ex }: { ex: Extract<GExercise, { kind: "listen" }> }) {
   const [value, setValue] = useState("");
-  const [state, setState] = useState<null | boolean>(null);
-  const clean = (s: string) => norm(s).replace(/[.,!?;:«»"]/g, "").replace(/\s+/g, " ").trim();
-  const check = () => setState(ex.answer.some((a) => clean(a) === clean(value)));
+  const [state, setState] = useState<TypedState>(null);
+  const clean = (s: string) => s.replace(/[.,!?;:«»"]/g, "");
+  const check = () => setState(checkTyped(clean(value), ex.answer.map(clean)));
   return (
     <div>
       <FrFaText t={ex.q} block className="text-[17px] font-medium" />
@@ -994,21 +1011,24 @@ function GListen({ ex }: { ex: Extract<GExercise, { kind: "listen" }> }) {
           aria-label="آنچه شنیدی بنویس" autoComplete="off" autoCapitalize="none"
           placeholder="Écris ici…"
           className="font-fr w-full max-w-sm rounded-lg border-2 px-3 py-2 text-[18px] font-semibold"
-          style={{ borderColor: state === true ? "var(--teal)" : state === false ? "var(--coral)" : "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
+          style={{ borderColor: state === "right" ? "var(--teal)" : state === "accent" ? "var(--mustard)" : state === "wrong" ? "var(--coral)" : "var(--border)", background: "var(--surface)", color: "var(--text)" }} />
         <button type="button" onClick={check} disabled={!value.trim()}
           className="rounded-full px-4 py-1.5 font-extrabold text-white disabled:opacity-40" style={{ background: "var(--teal)" }}>
           بررسی
         </button>
       </div>
       <p className="mt-2 text-sm font-bold" style={{ color: "var(--dim)" }}>
-        نشانه‌های روی حرف‌ها و بزرگی و کوچکی حروف سخت گرفته نمی‌شود.
+        نشانه‌های روی حرف‌ها (é، è، ç…) بخشی از پاسخ‌اند؛ بزرگی و کوچکی حروف سخت گرفته نمی‌شود.
       </p>
       {state !== null && (
         <>
-          <p dir="ltr" className="font-fr mt-2 flex items-center gap-2 text-left text-[17px] font-bold">
-            « {ex.hear} » <AudioBtn text={ex.hear} small label={`پخش دوبارهٔ ${ex.hear}`} />
-          </p>
-          <Feedback ok={state} why={ex.why} />
+          {state !== "accent" && (
+            <p dir="ltr" className="font-fr mt-2 flex items-center gap-2 text-left text-[17px] font-bold">
+              « {ex.hear} » <AudioBtn text={ex.hear} small label={`پخش دوبارهٔ ${ex.hear}`} />
+            </p>
+          )}
+          <Feedback ok={state === "right"} almost={state === "accent"}
+            why={state === "accent" ? ACCENT_WHY : ex.why} />
         </>
       )}
     </div>
@@ -1058,6 +1078,52 @@ function GFree({ ex }: { ex: Extract<GExercise, { kind: "free" }> }) {
   );
 }
 
+function GTap({ ex }: { ex: Extract<GExercise, { kind: "tap" }> }) {
+  const [tapped, setTapped] = useState<(number | null)[]>(ex.words.map(() => null));
+  const allTapped = tapped.every((t) => t !== null);
+  const allRight = ex.words.every((w, i) => tapped[i] === w.silent);
+  return (
+    <div>
+      <FrFaText t={ex.q} block className="text-[17px] font-medium" />
+      <div dir="ltr" className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-left">
+        {ex.words.map((w, wi) => (
+          <span key={w.word} className="flex items-center gap-1">
+            <span className="flex" role="group" aria-label={`کلمهٔ ${w.word}: حرف ساکت را بزن`}>
+              {[...w.word].map((letter, li) => {
+                const isTapped = tapped[wi] === li;
+                const isSilent = li === w.silent;
+                const revealed = tapped[wi] !== null;
+                return (
+                  <button key={li} type="button" disabled={revealed}
+                    aria-label={`حرف ${letter} در ${w.word}`}
+                    aria-pressed={isTapped}
+                    onClick={() => setTapped((t) => t.map((v, k) => (k === wi ? li : v)))}
+                    className="font-fr grid h-11 w-9 place-items-center rounded-lg border-2 text-[22px] font-bold"
+                    style={{
+                      borderColor: revealed && isSilent ? "var(--teal)" : isTapped ? "var(--coral)" : "var(--border)",
+                      background: revealed && isSilent ? "var(--sage)" : isTapped ? "var(--rose)" : "var(--surface)",
+                      color: revealed && isSilent ? "var(--teal-dark)" : "var(--text)",
+                      opacity: revealed && isSilent ? 0.75 : 1,
+                    }}>
+                    {letter}{revealed && isSilent && <sup aria-hidden="true" className="text-[13px]">∅</sup>}
+                  </button>
+                );
+              })}
+            </span>
+            <AudioBtn text={w.word} small label={`پخش ${w.word}`} />
+            {tapped[wi] !== null && (
+              <span style={{ color: tapped[wi] === w.silent ? "var(--teal)" : "var(--coral)" }}>
+                <Icon name={tapped[wi] === w.silent ? "check" : "x"} size={18} />
+              </span>
+            )}
+          </span>
+        ))}
+      </div>
+      {allTapped && <Feedback ok={allRight} why={ex.why} />}
+    </div>
+  );
+}
+
 function GExerciseView({ ex, index }: { ex: GExercise; index?: number }) {
   const [fr, fa] = KIND_LABEL[ex.kind];
   return (
@@ -1073,6 +1139,7 @@ function GExerciseView({ ex, index }: { ex: GExercise; index?: number }) {
       {ex.kind === "reorder" && <GReorder ex={ex} />}
       {ex.kind === "listen" && <GListen ex={ex} />}
       {ex.kind === "free" && <GFree ex={ex} />}
+      {ex.kind === "tap" && <GTap ex={ex} />}
     </fieldset>
   );
 }
@@ -1146,16 +1213,20 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
           </div>
 
           <div>
-            <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>3 · Le tableau</p>
-            <div className="mt-2 overflow-x-auto rounded-2xl p-3" dir="ltr" style={{ background: "var(--sky)" }}>
+            <p dir="ltr" className="font-code text-left text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--dim)" }}>3 · Les tableaux</p>
+            <div className="mt-2 space-y-4">
+              {g.tables.map((table) => (
+                <div key={table.title.fr}>
+                  <FrFaText t={table.title} block className="text-[18px] font-bold" />
+                  <div className="mt-2 overflow-x-auto rounded-2xl p-3" dir="ltr" style={{ background: "var(--sky)" }}>
               <table className="font-fr w-full min-w-[340px] text-left text-[16px]">
                 <thead>
-                  <tr>{g.table.head.map((h) => (
+                  <tr>{table.head.map((h) => (
                     <th key={h} className="border-b-2 px-2 py-2 font-bold" style={{ borderColor: "var(--teal)" }}>{h}</th>
                   ))}</tr>
                 </thead>
                 <tbody>
-                  {g.table.rows.map((row, ri) => (
+                  {table.rows.map((row, ri) => (
                     <tr key={ri}>
                       {row.map((cell, ci) => {
                         const text = typeof cell === "string" ? cell : cell.stem + cell.ending;
@@ -1181,6 +1252,10 @@ function UpgradedGrammarBlock({ lesson, onOpenMap }: { lesson: Lesson; onOpenMap
                   ))}
                 </tbody>
               </table>
+              
+            </div>
+                </div>
+              ))}
               <p className="mt-2 text-[13px] font-bold" style={{ color: "var(--dim)" }}>
                 <span dir="rtl">ریشه سبز، پایان قرمز؛ پایان کم‌رنگ با ∅ ساکت است. کنار هر شکل دکمهٔ صدا هست.</span>
               </p>
@@ -1524,8 +1599,8 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack }: {
         </div>
         <div className="mt-4">
           <FrFaText block className="text-[18px] font-medium" t={{
-            fr: "Sept territoires : les verbes, les articles, les adjectifs, la négation, les questions, les pronoms et les temps. Clique sur un point pour aller à la leçon.",
-            fa: "هفت سرزمین: فعل‌ها، حرف‌های تعریف، صفت‌ها، نفی، سؤال‌ها، ضمیرها و زمان‌ها. روی هر نکته بزن تا به درسش بروی.",
+            fr: "Huit territoires : l'alphabet et les sons d'abord, puis les verbes, les articles, les adjectifs, la négation, les questions, les pronoms et les temps. Clique sur un point pour aller à la leçon.",
+            fa: "هشت سرزمین: اول الفبا و صداها، بعد فعل‌ها، حرف‌های تعریف، صفت‌ها، نفی، سؤال‌ها، ضمیرها و زمان‌ها. روی هر نکته بزن تا به درسش بروی.",
           }} />
         </div>
 
@@ -1560,22 +1635,7 @@ function GrammarMapPage({ learner, focusPointId, onOpenLesson, onBack }: {
         </nav>
       </header>
 
-      <section aria-label="شروع نقشه" className="mt-5 rounded-3xl border p-5" style={{ borderColor: "var(--border)", background: "var(--sand)" }}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 dir="ltr" className="font-display text-left text-2xl font-bold">Avant la carte : les sons</h3>
-            <p className="mt-1 font-bold" style={{ color: "var(--dim)" }}>
-              قبل از نقشه، صداها و الفبا در درس ۰.۱؛ بعد از آن هر درس روی یکی از هفت سرزمین می‌نشیند.
-            </p>
-          </div>
-          <button type="button" onClick={() => onOpenLesson("0-1")}
-            className="rounded-full px-5 py-2.5 font-extrabold text-white" style={{ background: "var(--coral)" }}>
-            درس ۰.۱: صداهای فرانسه
-          </button>
-        </div>
-      </section>
-
-      <div className="mt-5 space-y-5">
+            <div className="mt-5 space-y-5">
         {TERRITORIES.map((territory) => (
           <section key={territory.id} id={`map-territory-${territory.id}`} aria-label={territory.fa}
             className="scroll-mt-24 rounded-3xl border p-5 sm:p-6"

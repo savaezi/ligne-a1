@@ -19,7 +19,8 @@ export type GExercise =
   | { kind: "reorder"; q: FrFa; words: string[]; answer: string; why: FrFa }
   | { kind: "transform"; q: FrFa; before: string; after: string; answer: string[]; why: FrFa }
   | { kind: "listen"; q: FrFa; hear: string; answer: string[]; why: FrFa }
-  | { kind: "free"; q: FrFa; checklist: FrFa[]; model: string; why: FrFa };
+  | { kind: "free"; q: FrFa; checklist: FrFa[]; model: string; why: FrFa }
+  | { kind: "tap"; q: FrFa; words: { word: string; silent: number }[]; why: FrFa };
 
 const choose = (q: [string, string], options: string[], answer: number, why: [string, string]): GExercise =>
   ({ kind: "choose", q: ff(q[0], q[1]), options, answer, why: ff(why[0], why[1]) });
@@ -33,6 +34,8 @@ const transform = (q: [string, string], before: string, after: string, answer: s
   ({ kind: "transform", q: ff(q[0], q[1]), before, after, answer, why: ff(why[0], why[1]) });
 const listen = (hear: string, answer: string[], why: [string, string]): GExercise =>
   ({ kind: "listen", q: ff("Écoute et écris ce que tu entends.", "گوش کن و هرچه می‌شنوی بنویس."), hear, answer, why: ff(why[0], why[1]) });
+const tap = (q: [string, string], words: { word: string; silent: number }[], why: [string, string]): GExercise =>
+  ({ kind: "tap", q: ff(q[0], q[1]), words, why: ff(why[0], why[1]) });
 const free = (q: [string, string], checklist: [string, string][], model: string, why: [string, string]): GExercise =>
   ({ kind: "free", q: ff(q[0], q[1]), checklist: checklist.map(([a, b]) => ff(a, b)), model, why: ff(why[0], why[1]) });
 
@@ -44,7 +47,7 @@ export type UpgradedGrammar = {
     spot: { q: FrFa; options: string[]; answer: number; why: FrFa };
   };
   explain: { title: FrFa; text: FrFa; diagram: Segment[]; diagramFa: string }[];
-  table: { head: string[]; rows: TableCell[][] };
+  tables: { title: FrFa; head: string[]; rows: TableCell[][] }[];
   mistakes: { wrong: string; right: string; why: FrFa }[];
   exercises: GExercise[];
   review: { from: string; ex: GExercise }[];
@@ -68,6 +71,18 @@ const pt = (id: string, fr: string, fa: string, lessonNum: string, planned = fal
 });
 
 export const TERRITORIES: Territory[] = [
+  {
+    id: "sons", fr: "L'alphabet et les sons", fa: "الفبا و صداها", color: "#9A6B2F", tint: "var(--sand)",
+    what: ff("Avant la grammaire, les sons : 26 lettres, des accents, et des lettres finales souvent muettes.",
+      "قبل از گرامر، صداها: ۲۶ حرف، نشانه‌ها و حرف‌های پایانی که اغلب ساکت‌اند."),
+    points: [
+      pt("alphabet", "l'alphabet : A, B, C… Z", "الفبا: اسم هر حرف", "0.1"),
+      pt("accents", "les accents : é, è, ê, ç", "نشانه‌ها: é و è و ê و ç", "0.1"),
+      pt("lettres-muettes", "les lettres muettes (salut, vous)", "حرف‌های ساکت پایانی", "0.1"),
+      pt("son-u", "le son « u » : dis « i », arrondis les lèvres", "صدای u: بگو «i» و لب‌ها را گرد کن", "0.1"),
+      pt("sons-classe", "les instructions en -ez (Écoutez !)", "دستورهای کلاس با -ez", "0.2"),
+    ],
+  },
   {
     id: "verbes", fr: "Les verbes", fa: "فعل‌ها", color: "#0F766E", tint: "var(--sage)",
     what: ff("Le verbe dit l'action. Au présent, la fin du verbe change avec la personne.",
@@ -168,7 +183,7 @@ export const TERRITORIES: Territory[] = [
 
 /* Where each lesson sits on the map (its main grammar point). */
 export const LESSON_MAP_POINT: Record<string, string> = {
-  "0-1": "articles-base", "0-2": "tu-vous", "0-3": "couleurs", "0-4": "articles-base",
+  "0-1": "alphabet", "0-2": "tu-vous", "0-3": "couleurs", "0-4": "articles-base",
   "1-1": "tu-vous", "1-2": "etre-avoir", "1-3": "nationalites", "1-4": "quel",
   "2-1": "possessifs", "2-2": "groupe1", "2-3": "il-ny-a-pas", "2-4": "on",
   "3-1": "partitif", "3-2": "vouloir-pouvoir", "3-3": "demonstratifs", "3-4": "combien",
@@ -314,7 +329,7 @@ export const SPELLING_CHANGES: { inf: string; form: string; why: FrFa }[] = [
 
 export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
   "0-1": {
-    mapPointId: "articles-base",
+    mapPointId: "alphabet",
     discover: {
       sentences: [
         { fr: "Aujourd'hui : l'alphabet. Écoutez : A, B, C, D, E, F, G…", fa: "امروز: الفبا. گوش کنید: A, B, C, D, E, F, G…", mark: "A, B, C, D, E, F, G" },
@@ -355,7 +370,7 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
       },
       {
         title: ff("3. La lettre finale est souvent muette", "۳. حرف پایانی اغلب ساکت است"),
-        text: ff("On écrit la dernière lettre, mais on ne l'entend pas : salut, vous, trop, bonjour sans « r » fort… Écoute bien la fin des mots !",
+        text: ff("On écrit la dernière lettre, mais on ne l'entend pas : salut, vous, trop. Écoute bien la fin des mots !",
           "حرف آخر نوشته می‌شود ولی شنیده نمی‌شود: salut، vous، trop. به پایان کلمه‌ها خوب گوش کن!"),
         diagram: [
           { text: "salu", role: "stem" }, { text: "t", role: "silent" },
@@ -366,16 +381,17 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
       },
       {
         title: ff("4. Le son « u »", "۴. صدای u"),
-        text: ff("Le « u » de tu et salut n'existe pas en persan. Lèvres en rond, comme pour « ou », mais le son est différent : tu, salut, rue.",
-          "صدای u در tu و salut در فارسی نیست. لب‌ها گرد، مثل ou، ولی صدا فرق دارد: tu، salut، rue."),
+        text: ff("Le « u » de tu et salut n'existe pas en persan. Dis « i », puis arrondis les lèvres sans bouger la langue : tu, salut, rue.",
+          "صدای u در tu و salut در فارسی نیست. بگو «i» و بعد بدون حرکت‌دادن زبان، لب‌ها را گرد کن: tu، salut، rue."),
         diagram: [
           { text: "t", role: "stem" }, { text: "u", role: "accent" },
           { text: "sal", role: "stem" }, { text: "u", role: "accent" }, { text: "t", role: "silent" },
         ],
-        diagramFa: "صدای u با لب‌های گرد",
+        diagramFa: "بگو «i»، بعد لب‌ها را گرد کن",
       },
     ],
-    table: {
+    tables: [{
+      title: ff("L'alphabet et les accents", "الفبا و نشانه‌ها"),
       head: ["Lettres", "On dit", "Exemple"],
       rows: [
         ["A B C D E F G", "a, bé, cé, dé, e, èfe, gé", "avec, café"],
@@ -384,7 +400,7 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         ["V W X Y Z", "vé, double-vé, ikse, i-grec, zède", "vous, zéro"],
         ["é è ê ç", "café, élève, fête, français", "leçon, garçon"],
       ],
-    },
+    }],
     mistakes: [
       { wrong: "salut = [sa-lut]", right: "salut = [sa-lu]",
         why: ff("Le T final est muet. On l'écrit, on ne le prononce pas.", "حرف T پایانی ساکت است؛ نوشته می‌شود ولی خوانده نمی‌شود.") },
@@ -403,15 +419,17 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         ["G = gé, H = ache, J = ji, Y = i-grec.", "G یعنی gé، H یعنی ache، J یعنی ji، Y یعنی i-grec."]),
       fill(["Écris la lettre muette de « vous ».", "حرف ساکت vous را بنویس."], "vou", " est muet.", ["s"],
         ["Dans « vous », le S final est muet.", "در vous حرف S پایانی ساکت است."]),
-      fill(["Complète avec la lettre accentuée.", "با حرف نشانه‌دار کامل کن."], "caf", " (on boit un café)", ["é", "e"],
+      fill(["Complète avec la lettre accentuée.", "با حرف نشانه‌دار کامل کن."], "caf", " (on boit un café)", ["é"],
         ["« Café » finit par é, un son fermé.", "کلمهٔ café با é تمام می‌شود، صدایی بسته."]),
       reorder(["Remets les mots en ordre.", "کلمه‌ها را مرتب کن."], ["muet", "le", "est", "H"], "Le H est muet",
         ["Le H est muet : on ne l'entend pas dans « Hugo ».", "حرف H ساکت است؛ در Hugo شنیده نمی‌شود."]),
-      transform(["Écris « salut » sans sa lettre muette.", "کلمهٔ salut را بدون حرف ساکتش بنویس."], "", "", ["salu"],
-        ["Salut sans le T muet donne « salu » : c'est le son qu'on entend.", "بدون T ساکت می‌شود salu؛ همان صدایی که شنیده می‌شود."]),
-      listen("français", ["français", "francais"],
+      tap(["Touche la lettre muette dans chaque mot.", "در هر کلمه حرف ساکت را بزن."],
+        [{ word: "salut", silent: 4 }, { word: "vous", silent: 3 }, { word: "trois", silent: 4 }, { word: "français", silent: 7 }],
+        ["La dernière lettre est muette : salu(t), vou(s), troi(s), françai(s). On l'écrit, on ne l'entend pas.",
+         "حرف آخر ساکت است: salu(t)، vou(s)، troi(s)، françai(s). نوشته می‌شود ولی شنیده نمی‌شود."]),
+      listen("français", ["français"],
         ["On entend « français », avec un ç qui se prononce « s ».", "شنیده می‌شود français با ç که «س» خوانده می‌شود."]),
-      fill(["Complète avec la lettre accentuée.", "با حرف نشانه‌دار کامل کن."], "él", "ve (l'élève écoute)", ["è", "e"],
+      fill(["Complète avec la lettre accentuée.", "با حرف نشانه‌دار کامل کن."], "él", "ve (l'élève écoute)", ["è"],
         ["« Élève » a un è ouvert au milieu.", "در élève وسط کلمه è باز هست."]),
       free(["Épelle ton prénom en lettres, puis écris deux mots français avec un accent.",
         "اسمت را حرف‌به‌حرف بنویس و بعد دو کلمهٔ فرانسوی با نشانه بنویس."],
@@ -490,16 +508,27 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         diagramFa: "کلمهٔ پرسشی + فعل + کلمهٔ موردنظر",
       },
     ],
-    table: {
-      head: ["Verbe", "tu (ami)", "vous (classe)"],
-      rows: [
-        ["écouter", { stem: "écout", ending: "e", silent: true }, { stem: "écout", ending: "ez" }],
-        ["répéter", { stem: "répèt", ending: "e", silent: true }, { stem: "répét", ending: "ez" }],
-        ["regarder", { stem: "regard", ending: "e", silent: true }, { stem: "regard", ending: "ez" }],
-        ["parler", { stem: "parl", ending: "e", silent: true }, { stem: "parl", ending: "ez" }],
-        ["Je ne comprends pas.", "Comment dit-on… ?", "Plus lentement, s'il vous plaît."],
-      ],
-    },
+    tables: [
+      {
+        title: ff("Tu ou vous : -e et -ez", "tu یا vous: پایان‌های -e و -ez"),
+        head: ["Verbe", "tu (ami)", "vous (classe)"],
+        rows: [
+          ["écouter", { stem: "écout", ending: "e", silent: true }, { stem: "écout", ending: "ez" }],
+          ["répéter", { stem: "répèt", ending: "e", silent: true }, { stem: "répét", ending: "ez" }],
+          ["regarder", { stem: "regard", ending: "e", silent: true }, { stem: "regard", ending: "ez" }],
+          ["parler", { stem: "parl", ending: "e", silent: true }, { stem: "parl", ending: "ez" }],
+        ],
+      },
+      {
+        title: ff("Les phrases de la classe", "جمله‌های کلاس"),
+        head: ["Phrase", "Quand ?"],
+        rows: [
+          ["Je ne comprends pas.", "pour demander de l'aide"],
+          ["Comment dit-on… ?", "pour demander un mot"],
+          ["Plus lentement, s'il vous plaît.", "pour écouter encore une fois"],
+        ],
+      },
+    ],
     mistakes: [
       { wrong: "Professeur, tu répètes ?", right: "Madame, vous répétez, s'il vous plaît ?",
         why: ff("Avec le professeur, on dit « vous », pas « tu ».", "با معلم می‌گوییم vous، نه tu.") },
@@ -531,11 +560,11 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
       transform(["Transforme avec « vous » : « Répète ! »", "با vous تبدیل کن: «Répète!»"],
         "", " !", ["Répétez", "répétez"],
         ["Avec vous, répéter devient « Répétez ! ».", "با vous فعل répéter می‌شود Répétez!"]),
-      listen("Répétez, s'il vous plaît.", ["Répétez, s'il vous plaît", "Répétez s'il vous plaît", "repetez s'il vous plait"],
+      listen("Répétez, s'il vous plaît.", ["Répétez, s'il vous plaît", "Répétez s'il vous plaît"],
         ["On entend « Répétez, s'il vous plaît » : la forme en -ez, avec respect.",
           "شنیده می‌شود Répétez, s'il vous plaît: شکل -ez با احترام."]),
       fill(["Complète la question.", "سؤال را کامل کن."],
-        "Comment dit-on « livre » en ", " ?", ["français", "francais"],
+        "Comment dit-on « livre » en ", " ?", ["français"],
         ["On demande : Comment dit-on… en français ?", "می‌پرسیم: Comment dit-on… en français?"]),
       free(["Écris trois phrases de classe : une instruction, une demande d'aide, une question sur un mot.",
         "سه جملهٔ کلاس بنویس: یک دستور، یک درخواست کمک و یک سؤال دربارهٔ کلمه."],
@@ -551,7 +580,7 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         ["k", "s", "ch"], 1, ["Le ç se prononce « s ».", "حرف ç صدای «س» می‌دهد."]) },
       { from: "0.1 · lettres muettes", ex: fill(["Écris la lettre muette de « salut ».", "حرف ساکت salut را بنویس."],
         "salu", " est muet.", ["t"], ["Le T de « salut » est muet.", "حرف T در salut ساکت است."]) },
-      { from: "0.1 · sons", ex: listen("café", ["café", "cafe"],
+      { from: "0.1 · sons", ex: listen("café", ["café"],
         ["On entend « café », avec un é fermé.", "شنیده می‌شود café با é بسته."]) },
     ],
   },
@@ -618,16 +647,30 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         diagramFa: "پایان مؤنث شنیده می‌شود: bleue، verte",
       },
     ],
-    table: {
-      head: ["Nombre", "Français", "Couleur", "Exemple"],
-      rows: [
-        ["0–5", "zéro, un, deux, trois, quatre, cinq", "rouge / jaune", "la carte rouge"],
-        ["6–10", "six, sept, huit, neuf, dix", "bleu / bleue", "le livre bleu"],
-        ["11–15", "onze, douze, treize, quatorze, quinze", "vert / verte", "la porte verte"],
-        ["16–20", "seize, dix-sept, dix-huit, dix-neuf, vingt", "noir / noire", "le stylo noir"],
-        ["un livre", "une carte", "blanc / blanche", "la chaise blanche"],
-      ],
-    },
+    tables: [
+      {
+        title: ff("Les nombres de 0 à 20", "عددهای ۰ تا ۲۰"),
+        head: ["Nombre", "Français"],
+        rows: [
+          ["0–5", "zéro, un, deux, trois, quatre, cinq"],
+          ["6–10", "six, sept, huit, neuf, dix"],
+          ["11–15", "onze, douze, treize, quatorze, quinze"],
+          ["16–20", "seize, dix-sept, dix-huit, dix-neuf, vingt"],
+          ["1", "un (masculin), une (féminin)"],
+        ],
+      },
+      {
+        title: ff("Les couleurs qui s'accordent", "رنگ‌هایی که با اسم هماهنگ می‌شوند"),
+        head: ["Couleur", "Exemple"],
+        rows: [
+          ["rouge / jaune", "la carte rouge"],
+          ["bleu / bleue", "le livre bleu"],
+          ["vert / verte", "la porte verte"],
+          ["noir / noire", "le stylo noir"],
+          ["blanc / blanche", "la chaise blanche"],
+        ],
+      },
+    ],
     mistakes: [
       { wrong: "Livre est bleu.", right: "Le livre est bleu.",
         why: ff("En français, le nom a presque toujours un article : le, la, un, une.",
@@ -744,7 +787,8 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         diagramFa: "des برای جمع نامعین",
       },
     ],
-    table: {
+    tables: [{
+      title: ff("Les articles : défini et indéfini", "حرف‌های تعریف معین و نامعین"),
       head: ["", "Masculin", "Féminin", "Pluriel"],
       rows: [
         ["Défini", "le livre", "la porte", "les livres"],
@@ -752,7 +796,7 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         ["Présenter", "C'est un livre.", "C'est une porte.", "Ce sont des livres."],
         ["Existence", "Il y a un livre.", "Il y a une porte.", "Il y a des livres."],
       ],
-    },
+    }],
     mistakes: [
       { wrong: "Livre rouge est ici.", right: "Le livre rouge est ici.",
         why: ff("Le nom a presque toujours un article en français : le, la, un, une.",
@@ -775,8 +819,9 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         [["le", "livre"], ["la", "porte"], ["les", "élèves"], ["une", "carte"]],
         ["Le livre, la porte, les élèves, une carte.", "می‌گوییم le livre، la porte، les élèves، une carte."]),
       fill(["Complète avec l'article.", "با حرف تعریف کامل کن."],
-        "C'est ", " porte de la classe.", ["la"],
-        ["Porte est féminin : la porte.", "کلمهٔ porte مؤنث است: la porte."]),
+        "C'est ", " porte de la classe.", ["la", "une"],
+        ["Porte est féminin : la porte (la porte précise) ou une porte, les deux sont corrects.",
+         "کلمهٔ porte مؤنث است: la porte برای درِ مشخص و une porte هم درست است؛ هر دو پذیرفته‌اند."]),
       fill(["Complète avec l'article.", "با حرف تعریف کامل کن."],
         "Il y a ", " livres sur la table.", ["des"],
         ["Au pluriel indéfini : des livres.", "جمع نامعین: des livres."]),
@@ -787,11 +832,11 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         "جمع کن: un livre می‌شود ___ livres"],
         "", " livres", ["des"],
         ["Le pluriel de un, c'est des : des livres.", "جمع un می‌شود des: des livres."]),
-      listen("Il y a douze élèves.", ["Il y a douze élèves", "Il y a douze eleves"],
+      listen("Il y a douze élèves.", ["Il y a douze élèves"],
         ["On entend « Il y a douze élèves » : l'existence, avec un nombre.",
           "شنیده می‌شود Il y a douze élèves: وجود با عدد."]),
       fill(["Complète le nom après l'.", "اسم بعد از l' را کامل کن."],
-        "C'est l'", " de Sara. (les élèves sont ici)", ["école", "ecole"],
+        "C'est l'", " de Sara. (les élèves sont ici)", ["école"],
         ["Devant une voyelle, on écrit l' : l'école.", "قبل از حرف صدادار l' نوشته می‌شود: l'école."]),
       free(["Présente ta classe ou ta chambre en trois phrases avec c'est et il y a.",
         "کلاس یا اتاقت را در سه جمله با c'est و il y a معرفی کن."],
@@ -807,7 +852,7 @@ export const UNIT0_GRAMMAR: Record<string, UpgradedGrammar> = {
         ["vert", "verte", "verts"], 1, ["Porte est féminin : verte.", "کلمهٔ porte مؤنث است: verte."]) },
       { from: "0.2 · négation", ex: fill(["Complète la négation.", "نفی را کامل کن."],
         "Je ne comprends ", ".", ["pas"], ["Ne…pas entoure le verbe.", "ne…pas دور فعل است."]) },
-      { from: "0.1 · accents", ex: listen("français", ["français", "francais"],
+      { from: "0.1 · accents", ex: listen("français", ["français"],
         ["On entend « français », avec ç = « s ».", "شنیده می‌شود français با ç یعنی «س»."]) },
     ],
   },
