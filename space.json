@@ -1,0 +1,8 @@
+{
+  "description": "A French A1 learning website for Persian speakers, organized as a metro network with lessons as stations.",
+  "entry": "client/dist/index.html",
+  "name": "Ligne A1",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "ligne-a1"
+}

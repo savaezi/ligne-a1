@@ -1,0 +1,1 @@
+ALTER TABLE progress ADD COLUMN state TEXT NOT NULL DEFAULT '{}';
